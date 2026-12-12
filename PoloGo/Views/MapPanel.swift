@@ -34,6 +34,12 @@ struct MapPanel: View {
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in autoReturn() }
         .onChange(of: nav.routeRevision) { _, _ in recenter() }
         .onChange(of: nav.isNavigating) { _, _ in recenter() }
+        .onAppear {
+            // Ekran değişince harita yeniden oluşur: araç dururken konum güncellemesi gelmese de
+            // kamerayı hemen 3B takip görünümüne al
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { recenter() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { if following { recenter() } }
+        }
     }
 
     // MARK: Harita
@@ -238,21 +244,29 @@ struct MapPanel: View {
 }
 
 /// Tesla tarzı kırmızı konum oku (dururken de yönü gösterir)
+/// CarPlay / Apple Haritalar konum imleci: beyaz yuvarlak zemin üzerinde mavi navigasyon oku
 struct NavArrow: View {
     let rotation: Double
 
     var body: some View {
-        ChevronShape()
-            .fill(PP.red)
-            .overlay(ChevronShape().stroke(.white, lineWidth: 2))
-            .frame(width: 26, height: 30)
-            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
-            .rotationEffect(.degrees(rotation))
-            .animation(.easeOut(duration: 0.5), value: rotation)
+        ZStack {
+            Circle()
+                .fill(.white)
+                .frame(width: 40, height: 40)
+                .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 2)
+            ChevronShape()
+                .fill(LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x3D9BFF)), PP.accent],
+                                     startPoint: .top, endPoint: .bottom))
+                .frame(width: 20, height: 24)
+                .offset(y: -1)
+                .rotationEffect(.degrees(rotation))
+                .animation(.easeOut(duration: 0.5), value: rotation)
+        }
+        .frame(width: 44, height: 44)
     }
 }
 
-/// Alt kenarı içe kavisli üçgen (Tesla imleci)
+/// Alt kenarı içe kavisli üçgen (navigasyon oku)
 struct ChevronShape: Shape {
     func path(in rect: CGRect) -> Path {
         var p = Path()
@@ -366,43 +380,43 @@ struct ManeuverCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: compact ? 10 : 14) {
                 Image(systemName: nav.maneuverSymbol)
-                    .font(.system(size: compact ? 28 : 38, weight: .bold))
+                    .font(.system(size: compact ? 26 : 32, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: compact ? 40 : 52)
+                    .frame(width: compact ? 36 : 44)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(TR.distance(nav.distanceToManeuver))
-                        .font(.system(size: compact ? 22 : 30, weight: .bold))
+                        .font(.system(size: compact ? 21 : 25, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(nav.upcomingInstruction)
-                        .font(.system(size: compact ? 13 : 16, weight: .semibold))
+                        .font(.system(size: compact ? 13 : 14, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(compact ? 10 : 14)
+            .padding(compact ? 10 : 12)
 
             if !compact, let after = nav.afterInstruction {
                 Rectangle().fill(.white.opacity(0.18)).frame(height: 0.5)
                 HStack(spacing: 8) {
                     Text("Sonra")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
                     Image(systemName: NavigationEngine.symbol(for: after))
                         .font(.system(size: 14, weight: .bold))
                         .foregroundStyle(.white)
                     Text(after)
-                        .font(.system(size: 13))
+                        .font(.system(size: 12))
                         .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
             }
         }
-        .frame(maxWidth: compact ? 250 : 320, alignment: .leading)
+        .frame(maxWidth: compact ? 250 : 270, alignment: .leading)
         .background(
             LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x1F6B4A, alpha: 0.95)),
                                     Color(uiColor: UIColor(hex: 0x14523A, alpha: 0.95))],

@@ -26,7 +26,7 @@ enum PP {
     static let panel   = Color(light: 0xE3E8EF, dark: 0x0B1322)
     static let card    = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.62, darkAlpha: 0.09)
     static let cardHi  = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.15)
-    static let sheet   = Color(light: 0xF4F6FA, dark: 0x0A1222, lightAlpha: 0.55, darkAlpha: 0.55)
+    static let sheet   = Color(light: 0xF4F6FA, dark: 0x0A1222, lightAlpha: 0.84, darkAlpha: 0.84)
     static let dock    = Color(light: 0xF6F6F7, dark: 0x101113)
     static let text    = Color(light: 0x0C0D10, dark: 0xF5F6F8)
     static let sub     = Color(light: 0x5C616B, dark: 0x9EA3AD)

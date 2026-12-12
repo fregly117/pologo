@@ -11,7 +11,7 @@ struct MusicPanel: View {
                 SourcePicker()
                 NowPlayingView()
             }
-            .frame(width: 206)
+            .frame(width: 236)
             .padding(.vertical, 10)
             .padding(.horizontal, 12)
 
@@ -34,20 +34,20 @@ struct SourcePicker: View {
     @EnvironmentObject var media: MediaHub
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(MediaSource.allCases) { s in
                 Button {
                     media.source = s
                 } label: {
                     Image(systemName: s.icon)
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(.white)
-                        .frame(width: 38, height: 30)
+                        .frame(width: 48, height: 44)
                         .background(LinearGradient(colors: s.colors, startPoint: .top, endPoint: .bottom))
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .opacity(media.source == s ? 1 : 0.35)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .stroke(PP.text, lineWidth: media.source == s ? 1.5 : 0)
                         )
                 }

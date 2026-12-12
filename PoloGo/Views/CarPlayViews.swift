@@ -273,14 +273,14 @@ struct NowPlayingCard: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 12) {
-                Artwork(image: media.artwork, size: 56, radius: 12, source: media.source)
-                VStack(alignment: .leading, spacing: 2) {
+                Artwork(image: media.artwork, size: 70, radius: 14, source: media.source)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(media.title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(PP.text)
                         .lineLimit(1)
                     Text(media.subtitle)
-                        .font(.system(size: 13))
+                        .font(.system(size: 14))
                         .foregroundStyle(PP.sub)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
@@ -341,7 +341,7 @@ struct PoloWidget: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(Int(location.speedKmh.rounded()))")
-                        .font(.system(size: 44, weight: .semibold, design: .rounded))
+                        .font(.system(size: 58, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(PP.text)
                         .contentTransition(.numericText())
@@ -349,7 +349,7 @@ struct PoloWidget: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text("km/h")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PP.sub)
                         .lineLimit(1)
                         .fixedSize()
@@ -382,7 +382,7 @@ struct PoloWidget: View {
                     .foregroundStyle(PP.accent)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(TR.distance(nav.distanceToManeuver))
-                        .font(.system(size: 17, weight: .bold))
+                        .font(.system(size: 19, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(PP.text)
                         .lineLimit(1)
@@ -406,7 +406,7 @@ struct PoloWidget: View {
         } else {
             VStack(alignment: .leading, spacing: 1) {
                 Text(TR.distance(location.tripDistance))
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 19, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(PP.text)
                     .lineLimit(1)
