@@ -1,0 +1,65 @@
+name: PoloGo
+options:
+  bundleIdPrefix: com.klennys
+  deploymentTarget:
+    iOS: "17.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  PoloGo:
+    type: application
+    platform: iOS
+    sources:
+      - path: PoloGo
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.klennys.pologo
+        PRODUCT_NAME: PoloGo
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_BITCODE: NO
+    info:
+      path: PoloGo/Info.plist
+      properties:
+        CFBundleDisplayName: PoloGo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        # Araç tutucuda yatay kullanım
+        # Dikey de açık: iOS izin pencereleri (ör. Kişiler) yatayda sığmazsa telefon çevrilerek tamamlanabilsin.
+        # Uygulama dikeyde "telefonu yatay çevir" ekranı gösterir.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+          - UIInterfaceOrientationPortrait
+        UIRequiresFullScreen: true
+        # pologo:// — Spotify girişi dönüşü ve Kısayollar'dan geri dönüş
+        CFBundleURLTypes:
+          - CFBundleURLName: com.klennys.pologo
+            CFBundleURLSchemes:
+              - pologo
+        LSApplicationQueriesSchemes:
+          - spotify
+          - youtubemusic
+          - music
+          - shortcuts
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        # Uygulama arka plandayken navigasyon ve sesli yönlendirme sürsün
+        UIBackgroundModes:
+          - audio
+          - location
+        NSLocationWhenInUseUsageDescription: "PoloGo; hız göstergesi, harita ve adım adım navigasyon için konumunu kullanır."
+        NSLocationAlwaysAndWhenInUseUsageDescription: "PoloGo, ekran kapalıyken de navigasyonun sürmesi için konumunu kullanır."
+        NSMicrophoneUsageDescription: "PoloGo, sesli komutlar için iPhone mikrofonunu kullanır (“Annemi ara”, “Kadıköy'e git”)."
+        NSSpeechRecognitionUsageDescription: "PoloGo, sesli komutlarını ve dikte ettiğin mesajları yazıya çevirir."
+        NSContactsUsageDescription: "PoloGo, arama ve mesaj göndermek için rehberindeki kişileri gösterir."
+        NSAppleMusicUsageDescription: "PoloGo, Apple Music kitaplığını çalmak ve çalan şarkıyı göstermek için erişim ister."
