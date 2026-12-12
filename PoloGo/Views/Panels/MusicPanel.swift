@@ -391,6 +391,11 @@ struct BridgeInfoView: View {
                     .font(.system(size: 12))
                     .foregroundStyle(PP.sub)
                     .fixedSize(horizontal: false, vertical: true)
+                Label(media.controlModeText,
+                      systemImage: media.remote.canControl ? "checkmark.circle.fill" : "info.circle")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(media.remote.canControl ? PP.green : PP.sub)
+                    .fixedSize(horizontal: false, vertical: true)
                 ShortcutSetupSteps()
             }
             .padding(12)

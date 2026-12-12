@@ -82,6 +82,8 @@ final class MediaHub: ObservableObject {
 
     let apple: MusicController
     let spotify: SpotifyService
+    /// Deneysel doğrudan kontrol + başka uygulama sesi algılama
+    let remote = MediaRemoteBridge.shared
 
     var foreground = true { didSet { updateActivity() } }
 
@@ -93,6 +95,27 @@ final class MediaHub: ObservableObject {
         source = MediaSource(rawValue: UserDefaults.standard.string(forKey: "media.source") ?? "") ?? .appleMusic
         apple.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         spotify.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        remote.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
+        // Arkada başka bir uygulama (YouTube Music) çalmaya başlarsa ve Apple Music çalmıyorsa
+        // kaynak kendiliğinden YouTube Music olur (yedek plan: şarkı adı gelmese de durum doğru görünür)
+        remote.$otherAudioPlaying
+            .removeDuplicates()
+            .sink { [weak self] playing in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if self.source == .youtubeMusic || self.source == .other {
+                        self.localPlaying = playing
+                    }
+                    guard playing else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                        guard let self, self.remote.otherAudioPlaying, !self.apple.isPlaying,
+                              self.source == .appleMusic else { return }
+                        self.source = .youtubeMusic
+                        self.localPlaying = true
+                    }
+                }
+            }
+            .store(in: &bag)
         // Apple Music çalmaya başlarsa kaynak kendiliğinden Apple Music olur
         apple.$isPlaying
             .removeDuplicates()
@@ -113,13 +136,23 @@ final class MediaHub: ObservableObject {
 
     // MARK: Durum
 
-    var hasNowPlaying: Bool { source == .appleMusic || source == .spotify }
+    /// YouTube Music / diğer: MediaRemote deneyi tuttuysa şarkı bilgisi gösterilir
+    private var remoteInfo: Bool { (source == .youtubeMusic || source == .other) && remote.hasTrack }
+
+    var hasNowPlaying: Bool { source == .appleMusic || source == .spotify || remoteInfo }
+
+    /// Doğrudan kontrol mü, Kısayollar mı (Müzik panelinde gösterilir)
+    var controlModeText: String {
+        if remote.canControl { return "Doğrudan kontrol açık" }
+        if remote.commandsBlocked { return "iOS doğrudan kontrolü engelledi · Kısayollar kullanılıyor" }
+        return remote.otherAudioPlaying ? "Çalıyor · Kısayollarla kontrol" : "Kısayollarla kontrol"
+    }
 
     var hasTrack: Bool {
         switch source {
         case .appleMusic: return apple.hasTrack
         case .spotify: return spotify.hasTrack
-        default: return false
+        default: return remote.hasTrack
         }
     }
 
@@ -127,8 +160,8 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.hasTrack ? apple.title : "Müzik çalmıyor"
         case .spotify: return spotify.hasTrack ? spotify.title : "Spotify"
-        case .youtubeMusic: return "YouTube Music"
-        case .other: return "Medya"
+        case .youtubeMusic: return remoteInfo ? (remote.title ?? "YouTube Music") : "YouTube Music"
+        case .other: return remoteInfo ? (remote.title ?? "Medya") : "Medya"
         }
     }
 
@@ -141,7 +174,8 @@ final class MediaHub: ObservableObject {
             if spotify.hasTrack { return spotify.artist }
             return spotify.isConnected ? "Spotify'da bir şey çal" : "Ayarlardan Spotify'ı bağla"
         case .youtubeMusic, .other:
-            return "Kısayollarla kontrol"
+            if remoteInfo, let a = remote.artist, !a.isEmpty { return a }
+            return remote.otherAudioPlaying ? "Çalıyor" : "Kısayollarla kontrol"
         }
     }
 
@@ -149,7 +183,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.artwork
         case .spotify: return spotify.artwork
-        default: return nil
+        default: return remoteInfo ? remote.artwork : nil
         }
     }
 
@@ -157,7 +191,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.isPlaying
         case .spotify: return spotify.isPlaying
-        default: return localPlaying
+        default: return remoteInfo ? remote.isPlaying : (localPlaying || remote.otherAudioPlaying)
         }
     }
 
@@ -165,7 +199,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.position
         case .spotify: return spotify.position
-        default: return 0
+        default: return remoteInfo ? remote.position : 0
         }
     }
 
@@ -173,7 +207,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: return apple.duration
         case .spotify: return spotify.duration
-        default: return 0
+        default: return remoteInfo ? remote.duration : 0
         }
     }
 
@@ -200,7 +234,7 @@ final class MediaHub: ObservableObject {
         case .appleMusic: apple.togglePlay()
         case .spotify: spotify.togglePlay()
         default:
-            MediaKeys.send(.playPause)
+            remote.send(.togglePlayPause) { MediaKeys.send(.playPause) }
             localPlaying.toggle()
         }
     }
@@ -210,7 +244,13 @@ final class MediaHub: ObservableObject {
         case .appleMusic: apple.play()
         case .spotify: spotify.play()
         default:
-            if !localPlaying { MediaKeys.send(.playPause); localPlaying = true }
+            if remote.canControl {
+                remote.send(.play) { MediaKeys.send(.playPause) }
+                localPlaying = true
+            } else if !isPlaying {
+                MediaKeys.send(.playPause)
+                localPlaying = true
+            }
         }
     }
 
@@ -219,7 +259,11 @@ final class MediaHub: ObservableObject {
         case .appleMusic: apple.pause()
         case .spotify: spotify.pause()
         default:
-            MediaKeys.send(.playPause)
+            if remote.canControl {
+                remote.send(.pause) { MediaKeys.send(.playPause) }
+            } else if isPlaying {
+                MediaKeys.send(.playPause)
+            }
             localPlaying = false
         }
     }
@@ -228,7 +272,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.next()
         case .spotify: spotify.next()
-        default: MediaKeys.send(.next)
+        default: remote.send(.nextTrack) { MediaKeys.send(.next) }
         }
     }
 
@@ -236,7 +280,7 @@ final class MediaHub: ObservableObject {
         switch source {
         case .appleMusic: apple.previous()
         case .spotify: spotify.previous()
-        default: MediaKeys.send(.previous)
+        default: remote.send(.previousTrack) { MediaKeys.send(.previous) }
         }
     }
 
