@@ -206,7 +206,8 @@ struct MapPanel: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.bottom, nav.isNavigating ? 8 : 10)
+            // navigasyon yokken Apple Maps yazısı ve "Legal" bağlantısının üstünde dur
+            .padding(.bottom, nav.isNavigating ? 8 : 34)
 
             if nav.isNavigating {
                 TripBar {

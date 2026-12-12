@@ -160,6 +160,10 @@ final class AppModel: ObservableObject {
                 self.screen = .map
             }
             .store(in: &bag)
+        NotificationCenter.default.publisher(for: MediaHub.showMusicPanel)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.show(.music) }
+            .store(in: &bag)
         contacts.$contacts
             .sink { [weak self] list in
                 self?.voice.contextualStrings = list.prefix(80).map(\.name)
@@ -289,9 +293,9 @@ final class AppModel: ObservableObject {
 
     /// Apple Music sesli komut sırasında duraklatılır; diğer uygulamaların sesi kısılır (duck).
     private func pauseForListening() {
-        musicWasPlaying = media.source == .appleMusic && music.isPlaying
-        if musicWasPlaying { music.pause() }
-        AudioRouter.shared.duckOthersWhileRecording = media.source != .appleMusic
+        musicWasPlaying = (media.source == .appleMusic || media.source == .youtubeMusic) && media.isPlaying
+        if musicWasPlaying { media.pause() }
+        AudioRouter.shared.duckOthersWhileRecording = media.source == .spotify || media.source == .other
     }
 
     func startVoice() {
@@ -304,7 +308,7 @@ final class AppModel: ObservableObject {
 
     func cancelVoice() {
         voice.cancel()
-        if musicWasPlaying { music.play() }
+        if musicWasPlaying { media.play() }
         musicWasPlaying = false
     }
 
@@ -316,7 +320,7 @@ final class AppModel: ObservableObject {
             done(text)
             self.voice.present("“\(text)”", speak: false) { [weak self] in
                 guard let self else { return }
-                if self.musicWasPlaying { self.music.play() }
+                if self.musicWasPlaying { self.media.play() }
                 self.musicWasPlaying = false
             }
         }
@@ -326,7 +330,7 @@ final class AppModel: ObservableObject {
         let resume = resumeMusic && musicWasPlaying
         musicWasPlaying = false
         voice.present(text, speak: speak) { [weak self] in
-            if resume { self?.music.play() }
+            if resume { self?.media.play() }
         }
     }
 

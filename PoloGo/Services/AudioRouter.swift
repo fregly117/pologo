@@ -20,6 +20,14 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
     var duckOthersWhileRecording = false
     /// AUX / kablo çıkarıldığında çağrılır (otomatik park kaydı için)
     var onWiredDisconnected: (() -> Void)?
+    /// PoloGo'nun kendisi müzik çalıyor (uygulama içi YouTube Music): oturum .playback olur,
+    /// konuşma/kayıt sonrası kapatılmaz ki müzik kesilmesin
+    var ownPlaybackActive = false {
+        didSet {
+            guard oldValue != ownPlaybackActive, !isRecording, !isSpeaking else { return }
+            activateIdle()
+        }
+    }
 
     private override init() {
         super.init()
@@ -35,7 +43,11 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
 
     func activateIdle() {
         let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        if ownPlaybackActive {
+            try? s.setCategory(.playback, mode: .default, options: [])
+        } else {
+            try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        }
         try? s.setActive(true)
         refreshRoute()
     }
@@ -96,7 +108,9 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
 
     func endRecording() {
         isRecording = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if !ownPlaybackActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
         activateIdle()
     }
 
@@ -119,7 +133,7 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { completion?(); return }
         DispatchQueue.main.async {
-            if !self.isRecording {
+            if !self.isRecording && !self.ownPlaybackActive {
                 let s = AVAudioSession.sharedInstance()
                 try? s.setCategory(.playback, mode: .voicePrompt,
                                    options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
@@ -156,7 +170,9 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
                     self.isSpeaking = false
                     if !self.isRecording {
                         // müziğin sesini geri aç
-                        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                        if !self.ownPlaybackActive {
+                            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+                        }
                         self.activateIdle()
                     }
                 }

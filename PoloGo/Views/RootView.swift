@@ -66,6 +66,7 @@ struct RootView: View {
             }
         }
         .background(SystemVolumeHost().frame(width: 2, height: 2).allowsHitTesting(false))
+        .background(YTParkingHost().frame(width: 2, height: 2).allowsHitTesting(false))
         .animation(.spring(response: 0.36, dampingFraction: 0.88), value: model.panel)
         .animation(.easeInOut(duration: 0.22), value: model.screen)
         .animation(.easeInOut(duration: 0.2), value: voice.isPresented)

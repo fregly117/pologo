@@ -312,8 +312,7 @@ struct NowPlayingCard: View {
     }
 
     private var playIcon: String {
-        if !media.hasNowPlaying { return "playpause.fill" }
-        return media.isPlaying ? "pause.fill" : "play.fill"
+        media.isPlaying ? "pause.fill" : "play.fill"
     }
 
     private func control(_ icon: String, _ size: CGFloat, tint: Color = PP.text,
