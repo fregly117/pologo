@@ -27,14 +27,16 @@ struct MessagesPanel: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            HStack(spacing: 6) {
                 recipientList
                     .frame(width: min(232, max(158, geo.size.width * 0.31)))
-                    .background(PP.sky.opacity(0.045))
-                Rectangle().fill(PP.line).frame(width: 0.5)
-                composeArea
+                    .frame(maxHeight: .infinity)
+                    .background(PP.accent.opacity(0.07))
+                    .ppCard(radius: 22)
+                composeArea(narrow: geo.size.width < 590)
                     .frame(maxWidth: .infinity)
             }
+            .padding(7)
         }
         .onAppear { if contacts.status == .notDetermined { contacts.requestAccess() } }
     }
@@ -89,11 +91,11 @@ struct MessagesPanel: View {
 
     // MARK: Metin
 
-    private var composeArea: some View {
+    private func composeArea(narrow: Bool) -> some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 if let c = selected {
-                    Avatar(name: c.name, imageData: c.thumbnail, size: 34)
+                    Avatar(name: c.name, imageData: c.thumbnail, size: 40)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(PP.text).lineLimit(1)
                             .truncationMode(.tail)
@@ -112,7 +114,10 @@ struct MessagesPanel: View {
                 Button {
                     model.dictate { text in dictated = text }
                 } label: {
-                    Label("Sesle yaz", systemImage: "mic.fill")
+                    Group {
+                        if narrow { Image(systemName: "mic.fill") }
+                        else { Label("Sesle yaz", systemImage: "mic.fill") }
+                    }.accessibilityLabel("Sesle yaz")
                         .frame(minWidth: 24)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
@@ -152,13 +157,15 @@ struct MessagesPanel: View {
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.circle.fill")
                     .font(.system(size: 22))
-                    .foregroundStyle(selected == nil ? PP.sub : PP.green)
+                    .foregroundStyle(selected == nil ? PP.sub : PP.accent)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(minHeight: 50)
-            .background(highlighted ? PP.accent.opacity(0.12) : PP.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(highlighted ? PP.accent.opacity(0.28) : PP.accent.opacity(0.13))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22,
+                                              bottomTrailingRadius: 6, topTrailingRadius: 22))
+            .padding(.leading, 10)
         }
         .buttonStyle(PressableStyle())
     }

@@ -29,7 +29,7 @@ enum PP {
     static let panel   = Color(light: 0xE3E8EF, dark: 0x0B1322)
     static let card    = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.62, darkAlpha: 0.09)
     static let cardHi  = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.115)
-    static let sheet   = Color(light: 0xF4F6FA, dark: 0x071526, lightAlpha: 0.84, darkAlpha: 0.89)
+    static let sheet   = Color(light: 0xF1F5FD, dark: 0x050812, lightAlpha: 0.78, darkAlpha: 0.80)
     static let dock    = Color(light: 0xF6F6F7, dark: 0x101113)
     static let text    = Color(light: 0x0C0D10, dark: 0xFAFCFF)
     static let sub     = Color(light: 0x435167, dark: 0xB8C5D7)
@@ -124,38 +124,73 @@ extension View {
     }
 }
 
-/// CarPlay (iOS 26) tarzı duvar kağıdı: koyu lacivert zemin, yeşil-turkuaz ve mavi kıvrımlar
+/// Yatay ekrana uyarlanan, taşan kenarları kesilen üç katmanlı duvar kâğıdı.
 struct Wallpaper: View {
     @Environment(\.colorScheme) private var scheme
+    private func ink(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
 
     var body: some View {
         GeometryReader { geo in
-            let width = geo.size.width
-            let height = geo.size.height
-            ZStack {
-                LinearGradient(colors: [Color(light: 0xA1E3D9, dark: 0x075956),
-                                        Color(light: 0xD5E7FA, dark: 0x05172F),
-                                        Color(light: 0x91B9EA, dark: 0x133883)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                RadialGradient(colors: [Color(light: 0x74D9D0, dark: 0x00847E), .clear],
-                               center: UnitPoint(x: 0.26, y: 0), startRadius: 0, endRadius: width * 0.52)
-                ForEach(0..<3, id: \.self) { i in
-                    let inset = CGFloat(i) * height * 0.16
-                    let curve = Path { p in
-                        p.move(to: CGPoint(x: width * 0.12 + inset, y: height))
-                        p.addCurve(to: CGPoint(x: width, y: inset),
-                                   control1: CGPoint(x: width * 0.5, y: height * 0.98),
-                                   control2: CGPoint(x: width * 0.51, y: inset - height * 0.12))
-                        p.addLine(to: CGPoint(x: width, y: height))
-                        p.closeSubpath()
-                    }
-                    curve.fill(LinearGradient(colors: [PP.sky.opacity(0.19), .clear, PP.lagoon.opacity(0.14)],
-                                              startPoint: .top, endPoint: .bottomTrailing))
-                    curve.stroke(.white.opacity(scheme == .dark ? 0.12 : 0.32), lineWidth: 0.8)
+            let w = geo.size.width
+            let h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [ink(0x040E22), ink(0x032865), ink(0x050925)],
+                               startPoint: .bottomLeading, endPoint: .topTrailing).frame(width: w, height: h)
+                Circle()
+                    .fill(RadialGradient(colors: [ink(0x092635), ink(0x005F66), ink(0x08A89D), ink(0x87F7DA)],
+                                         center: UnitPoint(x: 0.4, y: 0.48),
+                                         startRadius: w * 0.12, endRadius: w * 0.62))
+                    .overlay(Circle().stroke(.white.opacity(0.36), lineWidth: 1))
+                    .frame(width: w * 1.06, height: w * 1.06)
+                    .offset(x: -w * 0.33, y: h * 0.84 - w * 1.06)
+                Circle()
+                    .fill(LinearGradient(colors: [ink(0xADC8FF), ink(0x5278ED), ink(0x0A2883), ink(0x01051B)],
+                                         startPoint: .topLeading, endPoint: .trailing))
+                    .overlay(Circle().stroke(.white.opacity(0.25), lineWidth: 1))
+                    .frame(width: w * 0.80, height: w * 0.80)
+                    .offset(x: w * 0.45, y: h * 0.30)
+                let wave = Path { path in
+                    path.move(to: CGPoint(x: 0, y: h * 0.15))
+                    path.addCurve(to: CGPoint(x: w, y: h * 0.81),
+                                  control1: CGPoint(x: w * 0.22, y: h),
+                                  control2: CGPoint(x: w * 0.73, y: h * 1.11))
+                    path.addLine(to: CGPoint(x: w, y: h + 5))
+                    path.addLine(to: CGPoint(x: -5, y: h + 5))
+                    path.closeSubpath()
                 }
-            }.clipped()
+                wave.fill(LinearGradient(colors: [ink(0x001634), ink(0x030922), ink(0x083E9A)],
+                                         startPoint: .topLeading, endPoint: .bottom))
+                wave.stroke(ink(0x218CFF).opacity(0.55), lineWidth: 2)
+            }
+            .frame(width: w, height: h, alignment: .topLeading).clipped()
+            .overlay(Color.black.opacity(scheme == .dark ? 0.23 : 0.10))
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Arka planın renklerini, çok açık kapak görsellerinde bile metni okunur tutarak gösterir.
+struct PlayerBackdrop: View {
+    let artwork: UIImage?
+    let colors: [Color]
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.black
+                if !opaque {
+                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    if let artwork {
+                        Image(uiImage: artwork).resizable().scaledToFill()
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .clipped().blur(radius: 24)
+                    }
+                    LinearGradient(colors: [.black.opacity(0.54), .black.opacity(0.79)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
+            .frame(width: geo.size.width, height: geo.size.height).clipped()
+        }.allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -169,17 +204,23 @@ struct DriveTabs: View {
                 Button { selection = i } label: {
                     Text(items[i])
                         .font(.system(size: 14, weight: selection == i ? .bold : .medium))
-                        .foregroundStyle(selection == i ? PP.text : PP.sub)
+                        .foregroundStyle(selection == i ? Color.white : PP.text)
                         .lineLimit(1).minimumScaleFactor(0.75)
                         .frame(maxWidth: .infinity).frame(height: 44)
-                        .background(selection == i ? PP.cardHi : Color.clear, in: Capsule())
+                        .background {
+                            if selection == i {
+                                Capsule().fill(Color(uiColor: UIColor(hex: 0x0065D9)).gradient)
+                                    .overlay(Capsule().strokeBorder(.white.opacity(0.34)))
+                                    .shadow(color: PP.accent.opacity(0.28), radius: 5, y: 2)
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityAddTraits(selection == i ? .isSelected : [])
             }
         }
-        .padding(2).background(PP.card, in: Capsule())
+        .padding(2).background(PP.cardHi, in: Capsule())
     }
 }
 
@@ -312,10 +353,9 @@ struct Avatar: View {
 struct SectionTitle: View {
     let text: String
     var body: some View {
-        Text(text.uppercased(with: TR.locale))
-            .font(.system(size: 12, weight: .bold))
-            .tracking(0.6)
-            .foregroundStyle(PP.sub)
+        Text(text)
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(PP.text)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -329,7 +369,8 @@ struct EmptyHint: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Image(systemName: icon).font(.system(size: 28)).foregroundStyle(PP.sub)
+            Image(systemName: icon).font(.system(size: 26, weight: .medium)).foregroundStyle(PP.sky)
+                .frame(width: 54, height: 54).background(PP.sky.opacity(0.13), in: Circle())
             Text(text).font(.subheadline).foregroundStyle(PP.sub).multilineTextAlignment(.center)
             if let actionTitle, let action {
                 Button(action: action) { Text(actionTitle).padding(.horizontal, 14).frame(minHeight: 44).background(PP.cardHi, in: Capsule()) }

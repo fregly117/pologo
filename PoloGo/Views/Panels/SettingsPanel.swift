@@ -19,172 +19,207 @@ struct SettingsPanel: View {
     @AppStorage("fuel.price") private var fuelPrice = 72.70
     @AppStorage("fuel.calibration") private var fuelCalibration = 1.0
     @AppStorage("car.engine") private var engineRaw = PoloEngine.tsi90.rawValue
+    @AppStorage("ui.launchGrid") private var launchGrid = true
+    @AppStorage("ui.darkIcons") private var darkIcons = false
+    @State private var category = 0
     @State private var priceText = ""
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                group("Görünüm") {
-                    row(icon: "circle.lefthalf.filled", title: "Tema") {
-                        DriveTabs(items: ["Otomatik", "Koyu", "Açık"], selection: Binding(
-                            get: { theme == "dark" ? 1 : theme == "light" ? 2 : 0 },
-                            set: { theme = $0 == 1 ? "dark" : $0 == 2 ? "light" : "auto" }
-                        ))
-                        .frame(width: 240)
-                    }
-                    divider
-                    toggleRow(icon: "globe.europe.africa.fill", title: "Uydu görünümü", isOn: $satellite)
-                    divider
-                    toggleRow(icon: "car.2.fill", title: "Trafik yoğunluğu", isOn: $traffic)
-                }
-
-                group("Navigasyon") {
-                    toggleRow(icon: "speaker.wave.2.fill", title: "Sesli yönlendirme", isOn: $voiceGuidance)
-                    divider
-                    placeRow(icon: "house.fill", title: "Ev", place: nav.home,
-                             set: { model.openSearch(.setHome) }, clear: { nav.home = nil })
-                    divider
-                    placeRow(icon: "briefcase.fill", title: "İş", place: nav.work,
-                             set: { model.openSearch(.setWork) }, clear: { nav.work = nil })
-                }
-
-                group("Harita") {
-                    toggleRow(icon: "car.side.fill", title: "Haritada 3B Polo (kapalıysa ok)", isOn: $car3D)
-                }
-
-                group("Hız sınırı") {
-                    toggleRow(icon: "exclamationmark.octagon.fill", title: "Hız sınırını göster", isOn: $limitOn)
-                    divider
-                    toggleRow(icon: "speaker.wave.2.fill", title: "Sınır aşılınca sesli uyar", isOn: $limitVoice)
-                    divider
-                    row(icon: "plusminus", title: "Uyarı payı") {
-                        Picker("", selection: $limitTolerance) {
-                            Text("0").tag(0.0)
-                            Text("+3").tag(3.0)
-                            Text("+5").tag(5.0)
-                            Text("+10").tag(10.0)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 190)
+        VStack(spacing: 0) {
+            DriveTabs(items: ["Görünüm", "Sürüş", "Araç", "Ses ve müzik"], selection: $category)
+                .padding(.horizontal, 12).padding(.top, 5)
+            ScrollView {
+                VStack(spacing: 14) {
+                    switch category {
+                    case 1: routeOptions
+                    case 2: fuelOptions
+                    case 3: audioOptions
+                    default:
+                        appearance
+                        permissions
                     }
                 }
-
-                group("Yakıt") {
-                    row(icon: "engine.combustion.fill", title: "Motor") {
-                        Picker("", selection: $engineRaw) {
-                            ForEach(PoloEngine.allCases) { e in Text(e.title).tag(e.rawValue) }
-                        }
-                        .pickerStyle(.menu)
-                        .tint(PP.accent)
-                    }
-                    divider
-                    row(icon: "fuelpump.fill", title: "Benzin litre fiyatı (₺)") {
-                        TextField("72,70", text: $priceText)
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(PP.text)
-                            .frame(width: 90)
-                            .onSubmit(savePrice)
-                            .onChange(of: priceText) { _, _ in savePrice() }
-                    }
-                    divider
-                    row(icon: "slider.horizontal.3", title: "Kalibrasyon") {
-                        Text(fuelCalibration == 1 ? "Yok" : "%\(Int(((fuelCalibration - 1) * 100).rounded()))")
-                            .font(.system(size: 13))
-                            .foregroundStyle(PP.sub)
-                        if fuelCalibration != 1 {
-                            Button("Sıfırla") { fuelCalibration = 1 }
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(PP.accent)
-                        }
-                    }
-                }
-
-                group("Müzik") {
-                    row(icon: "music.note.list", title: "Kaynak") {
-                        Picker("", selection: $media.source) {
-                            ForEach(MediaSource.allCases) { s in
-                                Text(s.title).tag(s)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .tint(PP.accent)
-                    }
-                    divider
-                    row(icon: "dot.radiowaves.left.and.right", title: "Spotify") {
-                        if spotify.isConnected {
-                            Text(spotify.premiumRequired ? "Bağlı (Premium yok)" : "Bağlı")
-                                .font(.system(size: 13))
-                                .foregroundStyle(PP.green)
-                            Button("Çıkış") { spotify.disconnect() }
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(PP.red)
-                        } else {
-                            Button("Bağla") {
-                                media.source = .spotify
-                                model.toggle(.music)
-                            }
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(PP.accent)
-                        }
-                    }
-                }
-
-                VStack(spacing: 6) {
-                    SectionTitle(text: "YouTube Music ve diğer uygulamalar").padding(.leading, 4)
-                    ShortcutSetupSteps()
-                }
-
-                group("Ses") {
-                    row(icon: "cable.connector", title: "Çıkış") {
-                        HStack(spacing: 6) {
-                            if audio.isWiredOutput {
-                                Image(systemName: "checkmark.circle.fill").foregroundStyle(PP.green)
-                            }
-                            Text(audio.outputName)
-                                .font(.system(size: 13))
-                                .foregroundStyle(PP.sub)
-                                .lineLimit(1)
-                        }
-                    }
-                    divider
-                    row(icon: "mic.fill", title: "Mikrofon") {
-                        Text("iPhone mikrofonu (sabit)")
-                            .font(.system(size: 13))
-                            .foregroundStyle(PP.sub)
-                    }
-                    divider
-                    row(icon: "waveform", title: "Ses testi") {
-                        Button("Çal") {
-                            AudioRouter.shared.speak("PoloGo ses testi. Sesi arabanın hoparlörlerinden duyuyorsanız bağlantı tamam.")
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(PP.accent)
-                    }
-                }
-
-                group("Ekran ve izinler") {
-                    toggleRow(icon: "sun.max.fill", title: "Ekran hep açık kalsın", isOn: $keepAwake)
-                    divider
-                    row(icon: "lock.shield.fill", title: "İzinler (konum, mikrofon, kişiler, müzik)") {
-                        Button("Ayarları aç") { openAppSettings() }
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(PP.accent)
-                    }
-                }
-
-                Text("PoloGo \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") · VW Polo 2014")
-                    .font(.system(size: 12))
-                    .foregroundStyle(PP.sub)
-                    .padding(.bottom, 6)
+                .padding(12)
             }
-            .padding(14)
+            .id(category)
         }
         .onAppear {
             audio.refreshRoute()
             priceText = TR.decimal(fuelPrice, digits: 2)
         }
+    }
+
+    @ViewBuilder private var appearance: some View {
+        group("Görünüm") {
+            row(icon: "circle.lefthalf.filled", title: "Tema") {
+                DriveTabs(items: ["Otomatik", "Koyu", "Açık"], selection: Binding(
+                    get: { theme == "dark" ? 1 : theme == "light" ? 2 : 0 },
+                    set: { theme = $0 == 1 ? "dark" : $0 == 2 ? "light" : "auto" }
+                ))
+                .frame(width: 240)
+            }
+            divider
+            row(icon: "square.stack.3d.up.fill", title: "Simgeler") {
+                DriveTabs(items: ["Renkli", "Koyu"], selection: Binding(
+                    get: { darkIcons ? 1 : 0 }, set: { darkIcons = $0 == 1 }
+                )).frame(width: 180)
+            }
+            divider
+            toggleRow(icon: "square.grid.3x3.fill", title: "Uygulamalarla başlat", isOn: $launchGrid)
+            divider
+            toggleRow(icon: "globe.europe.africa.fill", title: "Uydu görünümü", isOn: $satellite)
+            divider
+            toggleRow(icon: "car.2.fill", title: "Trafik yoğunluğu", isOn: $traffic)
+        }
+    }
+
+    @ViewBuilder private var routeOptions: some View {
+        group("Navigasyon") {
+            toggleRow(icon: "speaker.wave.2.fill", title: "Sesli yönlendirme", isOn: $voiceGuidance)
+            divider
+            placeRow(icon: "house.fill", title: "Ev", place: nav.home,
+                     set: { model.openSearch(.setHome) }, clear: { nav.home = nil })
+            divider
+            placeRow(icon: "briefcase.fill", title: "İş", place: nav.work,
+                     set: { model.openSearch(.setWork) }, clear: { nav.work = nil })
+        }
+
+        group("Harita") {
+            toggleRow(icon: "car.side.fill", title: "Haritada 3B Polo (kapalıysa ok)", isOn: $car3D)
+        }
+
+        group("Hız sınırı") {
+            toggleRow(icon: "exclamationmark.octagon.fill", title: "Hız sınırını göster", isOn: $limitOn)
+            divider
+            toggleRow(icon: "speaker.wave.2.fill", title: "Sınır aşılınca sesli uyar", isOn: $limitVoice)
+            divider
+            row(icon: "plusminus", title: "Uyarı payı") {
+                Picker("", selection: $limitTolerance) {
+                    Text("0").tag(0.0)
+                    Text("+3").tag(3.0)
+                    Text("+5").tag(5.0)
+                    Text("+10").tag(10.0)
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 190)
+            }
+        }
+    }
+
+    @ViewBuilder private var fuelOptions: some View {
+        group("Yakıt") {
+            row(icon: "engine.combustion.fill", title: "Motor") {
+                Picker("", selection: $engineRaw) {
+                    ForEach(PoloEngine.allCases) { e in Text(e.title).tag(e.rawValue) }
+                }
+                .pickerStyle(.menu)
+                .tint(PP.accent)
+            }
+            divider
+            row(icon: "fuelpump.fill", title: "Benzin litre fiyatı (₺)") {
+                TextField("72,70", text: $priceText)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(PP.text)
+                    .frame(width: 90)
+                    .onSubmit(savePrice)
+                    .onChange(of: priceText) { _, _ in savePrice() }
+            }
+            divider
+            row(icon: "slider.horizontal.3", title: "Kalibrasyon") {
+                Text(fuelCalibration == 1 ? "Yok" : "%\(Int(((fuelCalibration - 1) * 100).rounded()))")
+                    .font(.system(size: 13))
+                    .foregroundStyle(PP.sub)
+                if fuelCalibration != 1 {
+                    Button("Sıfırla") { fuelCalibration = 1 }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(PP.accent)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var audioOptions: some View {
+        group("Müzik") {
+            row(icon: "music.note.list", title: "Kaynak") {
+                Picker("", selection: $media.source) {
+                    ForEach(MediaSource.allCases) { s in
+                        Text(s.title).tag(s)
+                    }
+                }
+                .pickerStyle(.menu)
+                .tint(PP.accent)
+            }
+            divider
+            row(icon: "dot.radiowaves.left.and.right", title: "Spotify") {
+                if spotify.isConnected {
+                    Text(spotify.premiumRequired ? "Bağlı (Premium yok)" : "Bağlı")
+                        .font(.system(size: 13))
+                        .foregroundStyle(PP.green)
+                    Button("Çıkış") { spotify.disconnect() }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(PP.red)
+                } else {
+                    Button("Bağla") {
+                        media.source = .spotify
+                        model.toggle(.music)
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PP.accent)
+                }
+            }
+        }
+
+        VStack(spacing: 6) {
+            SectionTitle(text: "YouTube Music ve diğer uygulamalar").padding(.leading, 4)
+            ShortcutSetupSteps()
+        }
+
+        group("Ses") {
+            row(icon: "cable.connector", title: "Çıkış") {
+                HStack(spacing: 6) {
+                    if audio.isWiredOutput {
+                        Image(systemName: "checkmark.circle.fill").foregroundStyle(PP.green)
+                    }
+                    Text(audio.outputName)
+                        .font(.system(size: 13))
+                        .foregroundStyle(PP.sub)
+                        .lineLimit(1)
+                }
+            }
+            divider
+            row(icon: "mic.fill", title: "Mikrofon") {
+                Text("iPhone mikrofonu (sabit)")
+                    .font(.system(size: 13))
+                    .foregroundStyle(PP.sub)
+            }
+            divider
+            row(icon: "waveform", title: "Ses testi") {
+                Button("Çal") {
+                    AudioRouter.shared.speak("PoloGo ses testi. Sesi arabanın hoparlörlerinden duyuyorsanız bağlantı tamam.")
+                }
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(PP.accent)
+            }
+        }
+    }
+
+    @ViewBuilder private var permissions: some View {
+        group("Ekran ve izinler") {
+            toggleRow(icon: "sun.max.fill", title: "Ekran hep açık kalsın", isOn: $keepAwake)
+            divider
+            row(icon: "lock.shield.fill", title: "İzinler (konum, mikrofon, kişiler, müzik)") {
+                Button("Ayarları aç") { openAppSettings() }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(PP.accent)
+            }
+        }
+
+        Text("PoloGo \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") · VW Polo 2014 · Arayüz 2")
+            .font(.system(size: 12))
+            .foregroundStyle(PP.sub)
+            .padding(.bottom, 6)
     }
 
     private func savePrice() {

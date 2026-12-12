@@ -1,31 +1,32 @@
-# PoloGo 1.1 · Yatay iPhone arayüzü
+# PoloGo · Arayüz 2
 
-12 Aralık 2026 • build-11 kaynak kopyası
+12 Aralık 2026
 
-## Derleme için
+## Sürümü tanıma
 
-Güncelleme doğrudan Masaüstü → Claude Work → PoloGo klasörüne uygulandı. Derleme için bu klasördeki project.yml ve PoloGo alt klasörünü birlikte kullan. Güncelleme öncesi doğrulanmış yedek aynı dizindeki PoloGo_yedek_2026-12-12 klasöründe.
+İlk açılışta iki sırada sekiz uygulama bulunur. Sağ kaydırınca gösterge, sola kaydırınca uygulamalar açılır. Tam haritada kaydırma hareketi haritayı taşır. Sol menüdeki renkli küre sesli komutu açar. Ayarlar → Görünüm altında simge rengini ve açılış ekranını seçebilirsin. Aynı bölümün sonunda “Arayüz 2” yazar.
 
-## Değiştirilen dosyalar
+## Değişen dosyalar
 
-Tüm yollar PoloGo/ kaynak klasörüne göredir.
+Yollar PoloGo kaynak dizinine göredir.
 
-- **Core/Theme.swift** — Petrol yeşili ve gece mavisi kıvrımlı duvar kâğıdı, okunaklı ikincil metinler, ortak sekme ve arama bileşenleri. Mevcut iOS 26 cam katmanı ve eski sürüm alternatifi korundu. Saydamlığı azaltma seçeneği için opak zemin eklendi.
-- **Views/RootView.swift** — Yatay genişliğe göre sol çubuk ve kenar boşlukları ayarlandı. Bildirimler görüşme kartının altına taşındı. Hareketi azaltma seçeneği gözetildi.
-- **Views/CarPlayViews.swift** — Gösterge kartları kullanılabilir yüksekliği eşit paylaşıyor. Albüm kapağı, medya düğmeleri, araç ve hız göstergesi kısa ekranlara uyarlanıyor. Uygulama ızgarasının son satırı ortalandı.
-- **Views/DriveWidgets.swift** — Simge parlaması azaltıldı. Açık ve tek yönlü Türkçe dönüş ifadeleri için gösterilen ok eşleştirildi. Hız uyarısının hareketi erişilebilirlik ayarına bağlandı.
-- **Views/MapPanel.swift** — İki katmanlı rota çizgisi, daha geniş manevra kartı, ses menüsü ve yolculuk çubuğu düzenlendi. Harita alt bilgisine alan bırakıldı.
-- **Views/SearchOverlay.swift** — Hedefler kaydırılabilir alana taşındı. Arama, temizleme ve vazgeçme denetimleri büyütüldü.
-- **Views/VoiceOverlay.swift** — Çok renkli ses dalgası, hareketi azaltma desteği ve tam yüzeyden basılabilen onay ve iptal düğmeleri eklendi.
-- **Views/Panels/MusicPanel.swift** — Oynatıcı genişliği ve albüm yerleşimi ekrana uyarlandı. Kaynak seçimi, kitaplık sekmeleri, YouTube Music ve taşıma kontrolleri düzenlendi.
-- **Views/Panels/PhonePanel.swift** — Büyük sekmeler, kişi eylemleri ve kısa ekranda kaydırılabilen tuş takımı eklendi.
-- **Views/Panels/MessagesPanel.swift** — Kişi sütunu genişliğe uyarlanıyor. Seçili alıcı ve hazır yanıt satırları belirginleştirildi.
-- **Views/Panels/WhatsAppPanel.swift** — Dar alanda sesle yazma ve uygulamayı açma düğmeleri simgeye dönüşüyor. Kişi ve mesaj alanları yeniden boyutlandırıldı.
-- **Views/Panels/CarInfoPanel.swift** — Dört araç görünümü, motor menüsü ve yolculuk kartı düzenlendi. Dururken saatlik tüketimle çelişen birim etiketi düzeltildi.
-- **Views/Panels/SettingsPanel.swift** — İşleve göre renkli simgeler, daha geniş ayar satırları ve ortak tema seçici eklendi.
+- Core/Theme.swift — Ekran ölçülerine göre çizilen mavi ve turkuaz duvar kâğıdı, albüm arka planı, sekmeler ve bölüm başlıkları.
+- Views/RootView.swift — Açılış tercihi, yatay geçişler ve açık panelin altında kalan kontrollerin devre dışı bırakılması.
+- Views/CarPlayViews.swift — 4 × 2 uygulama ekranı, sol menü, gösterge kartları, hız halkası ve uygulama başlıkları.
+- Views/DriveWidgets.swift — Renkli ve koyu uygulama simgeleri, müzik kaynakları ve ortak sesli komut küresi.
+- Views/CarPanel.swift — Kapak bulunmadığında müzik kaynağının yeni simgesini gösterir.
+- Views/MapPanel.swift — Dönüş kartı, hedef arama, gösterge haritasında varış özeti ve geniş haritada seyahat çubuğu.
+- Views/SearchOverlay.swift — Ev, iş ve park konumları için geniş renkli kısayollar.
+- Views/VoiceOverlay.swift — Kenar aydınlatması ve ses dalgasının yanında çok renkli küre.
+- Views/Panels/MusicPanel.swift — Büyük kapaklı oynatıcı ve ayrı kitaplık. Kaynak değişince kitaplık açılır.
+- Views/Panels/PhonePanel.swift — Favoriler için büyük kişi kartları ve arama rozeti.
+- Views/Panels/MessagesPanel.swift — Alıcı paneli, mavi hazır yanıt balonları ve dar ekranlarda simgeli dikte.
+- Views/Panels/WhatsAppPanel.swift — Yeşil yanıt balonları ve alıcı başlığı için dar ekran düzeni.
+- Views/Panels/CarInfoPanel.swift — Daha büyük araç görünümleri, yolculuk, yakıt ve park bölümleri.
+- Views/Panels/SettingsPanel.swift — Dört ayar sekmesi ve ui.launchGrid ile ui.darkIcons tercihleri.
 
-## Kapsam ve kontrol
+Bu kayıt DEGISIKLIKLER.md dosyasını günceller. Dosya eklenmedi ve silinmedi. Önceki proje aynı üst klasörde PoloGo_yedek_UI2_20261212 adıyla yedeklendi. Derleme kaynağı Claude Work içindeki PoloGo klasörüdür.
 
-Eklenen tek dosya DEGISIKLIKLER.md. Silinen dosya yok. Servisler, AppModel, TR, sesli komut yorumlayıcısı, kayıt anahtarları, varlıklar, 3B model, proje tanımı ve iş akışı korunmuştur. Rota hesabı ve sesli talimatlar aynı kaldı. Gösterimde yalnızca tek bir açık “sağa dönün” ya da “sola dönün” benzeri komut kullanılır. Dönel kavşak, U dönüşü ve varış simgeleri olduğu gibi kalır.
+## Cihaz kontrolü
 
-Derleme, GitHub gönderimi ve cihaz testi yapılmadı. İlk cihaz kontrolünde park hâlinde kısa ve geniş ekranları, otomatik/açık/koyu temaları, uzun adres ve parça adlarını, klavye açıkken aramayı, sesli komutları ve dört araç açısını dene. Simüle rotada gösterge ve tam harita dönüş yönlerini, sesli yönergeyi ve haritanın alt kenarını birlikte doğrula.
+Derleme ve GitHub gönderimi yapılmadı. Kurulum sonrası park hâlinde iki yatay yönde görünümü, simge tercihlerinin kalıcılığını, kişi seçimini, müzik kaynaklarını, kitaplıktan oynatıcıya geçişi ve sesli komutu kontrol et. Simüle rotada haritanın kaydırılmasını, dönüş ve varış kartlarını doğrula.

@@ -18,6 +18,7 @@ struct CarInfoPanel: View {
         ScrollView {
             VStack(spacing: 10) {
                 hero
+                SectionTitle(text: "Yolculuk")
                 HStack(spacing: 8) {
                     StatTile(value: TR.distance(location.tripDistance), label: "Mesafe", icon: "road.lanes")
                     StatTile(value: TR.duration(location.tripMovingTime), label: "Süre", icon: "timer")
@@ -26,7 +27,9 @@ struct CarInfoPanel: View {
                     StatTile(value: "\(Int(location.tripMaxSpeed.rounded()))", label: "Maks. km/h",
                              icon: "gauge.with.dots.needle.100percent")
                 }
+                SectionTitle(text: "Yakıt")
                 fuelSection
+                SectionTitle(text: "Park yeri")
                 parkingSection
             }
             .padding(12)
@@ -60,19 +63,20 @@ struct CarInfoPanel: View {
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(height: 83)
-                    .frame(maxWidth: 232)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 122)
                     .background(RadialGradient(colors: [PP.sky.opacity(0.23), .clear], center: .center,
                                                startRadius: 0, endRadius: 116))
                     .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 6)
                     .id(view)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
                 DriveTabs(items: views.map { $0.0 }, selection: $view.animation(.easeInOut(duration: 0.2)))
-                    .frame(width: 218)
+                    .frame(maxWidth: 300)
             }
+            .frame(minWidth: 202, maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Volkswagen Polo")
-                    .font(.system(size: 19, weight: .bold))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(PP.text)
                 Text("2014 · 6C · Beyaz · Sunroof")
                     .font(.system(size: 13))
@@ -106,7 +110,7 @@ struct CarInfoPanel: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .background(LinearGradient(colors: [PP.sky.opacity(0.14), .clear, PP.lagoon.opacity(0.07)],
+        .background(LinearGradient(colors: [PP.sky.opacity(0.35), .clear, PP.lagoon.opacity(0.18)],
                                    startPoint: .leading, endPoint: .trailing))
         .ppCard(radius: 21, fill: PP.card)
     }
@@ -208,11 +212,11 @@ struct StatTile: View {
     let icon: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 16)
+                .frame(width: 30, height: 30).background(tint.opacity(0.14), in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
                     .font(.system(size: 17, weight: .bold))

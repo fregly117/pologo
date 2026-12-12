@@ -5,32 +5,58 @@ import MediaPlayer
 struct MusicPanel: View {
     @EnvironmentObject var media: MediaHub
 
+    @State private var library = false
+
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
-                VStack(spacing: 5) {
+            let short = geo.size.height < 265
+            VStack(spacing: 4) {
+                HStack(spacing: 8) {
                     SourcePicker()
-                    NowPlayingView(compact: geo.size.height < 308)
-                }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 8)
-                .frame(width: min(298, max(236, geo.size.width * 0.405)))
-                .frame(maxHeight: .infinity)
-                .background(LinearGradient(colors: [(media.source.colors.first ?? PP.sky).opacity(0.14), .clear],
-                                           startPoint: .topLeading, endPoint: .bottomTrailing))
-
-                Rectangle().fill(PP.line).frame(width: 0.5)
-
-                Group {
-                    switch media.source {
-                    case .appleMusic: AppleLibraryView()
-                    case .spotify: SpotifyLibraryView()
-                    case .youtubeMusic: YTMusicPane()
-                    case .other: BridgeInfoView()
+                    Spacer(minLength: 0)
+                    Button { library.toggle() } label: {
+                        Label(library ? "Şimdi Çalıyor" : "Kitaplık",
+                              systemImage: library ? "waveform" : "music.note.list")
+                            .font(.system(size: 15, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.78)
+                            .padding(.horizontal, 16).frame(height: 44)
+                            .liquidGlass(Capsule(), interactive: true)
+                    }.buttonStyle(PressableStyle()).foregroundStyle(PP.text)
+                }.padding(.horizontal, 12)
+                if library {
+                    catalogue
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    HStack(spacing: short ? 14 : 24) {
+                        let side: CGFloat = max(64, min(geo.size.width * 0.36, geo.size.height - 82, 260))
+                        Artwork(image: media.artwork, size: side, radius: side * 0.105, source: media.source)
+                            .shadow(color: .black.opacity(0.42), radius: 12, y: 6)
+                        NowPlayingView(compact: short)
+                            .frame(maxWidth: 440)
                     }
+                    .padding(.horizontal, short ? 12 : 22)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .padding(.vertical, 5)
+            .frame(width: geo.size.width, height: geo.size.height)
+            .background {
+                if !library {
+                    PlayerBackdrop(artwork: media.artwork, colors: media.source.colors)
+                }
+            }
+            .environment(\.colorScheme, library ? scheme : .dark)
+            .onChange(of: media.source) { _, _ in library = true }
+        }
+    }
+
+    @Environment(\.colorScheme) private var scheme
+    @ViewBuilder private var catalogue: some View {
+        switch media.source {
+        case .appleMusic: AppleLibraryView()
+        case .spotify: SpotifyLibraryView()
+        case .youtubeMusic: YTMusicPane()
+        case .other: BridgeInfoView()
         }
     }
 }
@@ -86,17 +112,11 @@ struct SourcePicker: View {
                 Button {
                     media.source = s
                 } label: {
-                    Image(systemName: s.icon)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 48, height: 44)
-                        .background(LinearGradient(colors: s.colors, startPoint: .top, endPoint: .bottom))
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .opacity(media.source == s ? 1 : 0.63)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                .stroke(PP.text, lineWidth: media.source == s ? 1.5 : 0)
-                        )
+                    AppIconView(symbol: s.icon, colors: s.colors, size: 34)
+                        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(PP.text.opacity(media.source == s ? 1 : 0), lineWidth: 2).padding(-4))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(s.title)
@@ -113,19 +133,14 @@ struct NowPlayingView: View {
 
     var body: some View {
         VStack(spacing: compact ? 3 : 5) {
-            let layout = compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 5))
-            layout {
-                Artwork(image: media.artwork, size: compact ? 48 : 76, radius: 12, source: media.source)
-                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-                VStack(alignment: compact ? .leading : .center, spacing: 1) {
-                    Text(media.title)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(PP.text)
-                    Text(media.subtitle)
-                        .font(.system(size: 13))
-                        .foregroundStyle(PP.sub)
-                }.lineLimit(1).minimumScaleFactor(0.84)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(media.title).font(.system(size: compact ? 20 : 26, weight: .bold))
+                    .foregroundStyle(PP.text)
+                Text(media.subtitle).font(.system(size: compact ? 15 : 18, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.78))
             }
+            .lineLimit(1).minimumScaleFactor(0.76)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if media.hasNowPlaying {
                 VStack(spacing: 2) {
@@ -138,7 +153,7 @@ struct NowPlayingView: View {
                             scrubbing = nil
                         }
                     }
-                    .tint(PP.text)
+                    .tint(.white)
                     .accessibilityLabel("Çalma konumu")
                     .disabled(!media.canSeek)
                     HStack {
@@ -195,9 +210,9 @@ struct NowPlayingView: View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: size, weight: .semibold))
-                .foregroundStyle(PP.text)
+                .foregroundStyle(icon == playIcon ? Color.black : PP.text)
                 .frame(width: 44, height: 44)
-                .background(icon == playIcon ? PP.cardHi : Color.clear, in: Circle())
+                .background(icon == playIcon ? Color.white : Color.clear, in: Circle())
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())

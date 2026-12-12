@@ -298,9 +298,7 @@ struct Artwork: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 LinearGradient(colors: source.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: source.icon)
-                    .font(.system(size: size * 0.42, weight: .semibold))
-                    .foregroundStyle(.white)
+                AppIconView(symbol: source.icon, colors: source.colors, size: size * 0.82)
             }
         }
         .frame(width: size, height: size)

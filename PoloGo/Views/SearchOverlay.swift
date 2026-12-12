@@ -88,7 +88,6 @@ struct SearchOverlay: View {
                     model.navigateToCar()
                 }
             }
-            Spacer(minLength: 0)
         }
     }
 
@@ -224,15 +223,16 @@ struct QuickChip: View {
             HStack(spacing: 6) {
                 Image(systemName: icon)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(.white)
+                    .frame(width: 32, height: 32).background(tint.gradient, in: Circle())
                 Text(title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(PP.text)
             }
             .padding(.horizontal, 12)
-            .frame(height: 44)
-            .background(PP.cardHi)
-            .clipShape(Capsule())
+            .frame(maxWidth: .infinity).frame(height: 58)
+            .background(tint.opacity(0.14))
+            .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
         }
         .buttonStyle(PressableStyle())
     }

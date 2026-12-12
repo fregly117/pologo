@@ -30,14 +30,16 @@ struct WhatsAppPanel: View {
 
     var body: some View {
         GeometryReader { geo in
-            HStack(spacing: 0) {
+            HStack(spacing: 6) {
                 recipientList
                     .frame(width: min(232, max(158, geo.size.width * 0.31)))
-                    .background(PP.sky.opacity(0.045))
-                Rectangle().fill(PP.line).frame(width: 0.5)
-                composeArea(narrow: geo.size.width < 656 || selected != nil)
+                    .frame(maxHeight: .infinity)
+                    .background(waGreen.opacity(0.07))
+                    .ppCard(radius: 22)
+                composeArea(narrow: geo.size.width < 656 || selected != nil, tiny: geo.size.width < 566)
                     .frame(maxWidth: .infinity)
             }
+            .padding(7)
         }
         .onAppear { if contacts.status == .notDetermined { contacts.requestAccess() } }
     }
@@ -88,11 +90,11 @@ struct WhatsAppPanel: View {
         .buttonStyle(.plain)
     }
 
-    private func composeArea(narrow: Bool) -> some View {
+    private func composeArea(narrow: Bool, tiny: Bool) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
+            HStack(spacing: tiny ? 5 : 10) {
                 if let c = selected {
-                    Avatar(name: c.name, imageData: c.thumbnail, size: 36)
+                    if !tiny { Avatar(name: c.name, imageData: c.thumbnail, size: 36) }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(PP.text).lineLimit(1)
                         Text(c.primaryPhone?.number ?? "").lineLimit(1).minimumScaleFactor(0.8).font(.system(size: 12)).foregroundStyle(PP.sub)
@@ -109,9 +111,7 @@ struct WhatsAppPanel: View {
                     .buttonStyle(PressableStyle())
                     .accessibilityLabel("Sohbeti aç")
                 } else {
-                    Image(systemName: "person.crop.circle")
-                        .font(.system(size: 30))
-                        .foregroundStyle(PP.sub)
+                    if !tiny { Image(systemName: "person.crop.circle").font(.system(size: 30)).foregroundStyle(PP.sub) }
                     Text("Kişi seç")
                         .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(PP.sub)
@@ -181,13 +181,15 @@ struct WhatsAppPanel: View {
                 Spacer(minLength: 0)
                 Image(systemName: "paperplane.circle.fill")
                     .font(.system(size: 24))
-                    .foregroundStyle(selected == nil ? PP.sub : PP.green)
+                    .foregroundStyle(selected == nil ? PP.sub : waGreen)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .frame(minHeight: 50)
-            .background(highlighted ? waGreen.opacity(0.14) : PP.card)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(highlighted ? waGreen.opacity(0.28) : waGreen.opacity(0.13))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, bottomLeadingRadius: 22,
+                                              bottomTrailingRadius: 6, topTrailingRadius: 22))
+            .padding(.leading, 10)
         }
         .buttonStyle(PressableStyle())
     }

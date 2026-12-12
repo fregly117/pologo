@@ -208,7 +208,7 @@ struct MapPanel: View {
 
     private var compactOverlays: some View {
         VStack(spacing: 0) {
-            HStack(alignment: .top) {
+            HStack(alignment: .top, spacing: 0) {
                 if nav.isNavigating {
                     ManeuverCard(compact: true)
                 } else {
@@ -218,6 +218,18 @@ struct MapPanel: View {
             }
             .padding(10)
             Spacer(minLength: 0)
+            if nav.isNavigating {
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.checkered").foregroundStyle(PP.green)
+                    Text(TR.time(nav.arrivalDate)).bold()
+                    Text(TR.duration(nav.remainingTime))
+                    Text(TR.distance(nav.remainingDistance)).foregroundStyle(PP.sub)
+                }
+                .font(.system(size: 15, weight: .medium)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.72)
+                .padding(.horizontal, 12).frame(height: 40)
+                .liquidGlass(Capsule()).padding(.horizontal, 6).padding(.bottom, 31)
+            }
         }
     }
 
@@ -356,7 +368,7 @@ struct ParkPin: View {
     }
 }
 
-/// "Nereye gidiyoruz?" düğmesi
+/// "Hedef ara" düğmesi
 struct SearchPill: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var nav: NavigationEngine
@@ -370,10 +382,11 @@ struct SearchPill: View {
                     ProgressView().controlSize(.small)
                 } else {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(PP.sub)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white).frame(width: 32, height: 32)
+                        .background(PP.accent.gradient, in: Circle())
                 }
-                Text(nav.isCalculating ? "Rota hesaplanıyor…" : "Nereye gidiyoruz?")
+                Text(nav.isCalculating ? "Rota hesaplanıyor…" : "Hedef ara")
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -381,7 +394,7 @@ struct SearchPill: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 50)
-            .frame(maxWidth: 234, alignment: .leading)
+            .frame(maxWidth: 176, alignment: .leading)
             .liquidGlass(Capsule(), interactive: true)
         }
         .buttonStyle(PressableStyle())
@@ -426,10 +439,11 @@ struct ManeuverCard: View {
             HStack(spacing: compact ? 10 : 14) {
                 ManeuverIcon(maneuver: nav.maneuver, size: compact ? 27 : 34, instruction: nav.upcomingInstruction)
                     .foregroundStyle(.white)
-                    .frame(width: compact ? 38 : 46)
+                    .frame(width: compact ? 42 : 56, height: compact ? 42 : 56)
+                    .background(.white.opacity(0.17), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(TR.distance(nav.distanceToManeuver))
-                        .font(.system(size: compact ? 21 : 25, weight: .bold))
+                        .font(.system(size: compact ? 23 : 29, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -462,8 +476,8 @@ struct ManeuverCard: View {
         }
         .frame(maxWidth: compact ? 274 : 308, alignment: .leading)
         .background(
-            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x086647, alpha: 0.95)),
-                                    Color(uiColor: UIColor(hex: 0x044333, alpha: 0.95))],
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x007659, alpha: 0.95)),
+                                    Color(uiColor: UIColor(hex: 0x003941, alpha: 0.95))],
                            startPoint: .top, endPoint: .bottom),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
@@ -485,6 +499,8 @@ struct TripBar<Buttons: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
+            Image(systemName: "flag.checkered").foregroundStyle(PP.lagoon)
+                .padding(.trailing, 6).accessibilityHidden(true)
             stat(TR.time(nav.arrivalDate), "varış")
             divider
             stat(TR.duration(nav.remainingTime), "kalan")
@@ -522,7 +538,7 @@ struct TripBar<Buttons: View>: View {
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .center, spacing: 1) {
             Text(value)
                 .font(.system(size: 19, weight: .bold))
                 .monospacedDigit()
@@ -532,7 +548,8 @@ struct TripBar<Buttons: View>: View {
             Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(PP.sub)
-                .lineLimit(1)
+                .lineLimit(1).minimumScaleFactor(0.7)
         }
+        .frame(maxWidth: .infinity)
     }
 }

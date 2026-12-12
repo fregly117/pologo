@@ -11,16 +11,27 @@ struct VoiceOverlay: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.53)
+            Color.black.opacity(0.60)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 34, style: .continuous)
+                        .strokeBorder(AngularGradient(colors: [.cyan, .blue, .purple, .pink, .orange, .cyan],
+                                                      center: .center), lineWidth: 6)
+                        .blur(radius: reduceMotion ? 2 : 5)
+                        .allowsHitTesting(false)
+                }
                 .ignoresSafeArea()
                 .onTapGesture { model.cancelVoice() }
 
             VStack(spacing: 10) {
-                Waveform(level: reduceMotion ? 0.55 : voice.level, active: voice.phase == .listening && !reduceMotion)
+                HStack(spacing: 0) {
+                    VoiceIconArt(size: 68).frame(width: 54, height: 54)
+                    Waveform(level: reduceMotion ? 0.55 : voice.level, active: voice.phase == .listening && !reduceMotion)
                     .frame(height: 48)
                     .background(RadialGradient(colors: [PP.sky.opacity(0.19), .clear], center: .center,
                                                startRadius: 0, endRadius: 84))
                     .accessibilityHidden(true)
+                }
+                .accessibilityHidden(true)
 
                 Text(headline)
                     .font(.system(size: 22, weight: .bold))
@@ -73,7 +84,7 @@ struct VoiceOverlay: View {
                 }
             }
             .padding(20)
-            .frame(maxWidth: 520)
+            .frame(maxWidth: 570)
             .sheetGlass(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .padding(.bottom, 12)
             .padding(.horizontal, 20)

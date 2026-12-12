@@ -7,7 +7,7 @@ struct PhonePanel: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            DriveTabs(items: ["Favoriler", "Son aramalar", "Kişiler", "Tuşlar"], selection: $tab)
+            DriveTabs(items: ["★ Favoriler", "Son aramalar", "Kişiler", "Tuş takımı"], selection: $tab)
             .padding(.horizontal, 12)
             .padding(.top, 4)
 
@@ -68,16 +68,25 @@ struct FavoritesView: View {
             EmptyHint(icon: "star", text: "Kişiler sekmesinde ★ simgesine dokunarak favori ekleyin.")
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 86), spacing: 12)], spacing: 14) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 134), spacing: 12)], spacing: 14) {
                     ForEach(contacts.favorites) { c in
                         VStack(spacing: 6) {
-                            Avatar(name: c.name, imageData: c.thumbnail, size: 58)
+                            Avatar(name: c.name, imageData: c.thumbnail, size: 64)
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: "phone.fill").font(.system(size: 13, weight: .bold))
+                                        .foregroundStyle(.white).frame(width: 26, height: 26)
+                                        .background(PP.green.gradient, in: Circle())
+                                }
                             Text(c.name.split(separator: " ").first.map(String.init) ?? c.name)
                                 .font(.system(size: 13, weight: .medium))
                                 .foregroundStyle(PP.text)
                                 .lineLimit(1)
                         }
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(LinearGradient(colors: [PP.green.opacity(0.12), .clear],
+                                                   startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .ppCard(radius: 23)
                         .callsContact(c)
                         .contextMenu {
                             Button(role: .destructive) { contacts.toggleFavorite(c) } label: {

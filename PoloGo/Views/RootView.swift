@@ -4,6 +4,8 @@ import SwiftUI
 /// tam ekran harita. Uygulamalar CarPlay şablonu gibi kendi sayfasında açılır.
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @State private var launched = false
+    @AppStorage("ui.launchGrid") private var launchGrid = true
     @EnvironmentObject var calls: CallMonitor
     @EnvironmentObject var voice: VoiceAssistant
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -11,21 +13,39 @@ struct RootView: View {
     @AppStorage("theme") private var theme = "auto"
     @AppStorage("keepAwake") private var keepAwake = true
 
+    private var pageSwipe: some Gesture {
+        DragGesture(minimumDistance: 26).onEnded { drag in
+            let dx = drag.translation.width
+            guard abs(dx) > 56, abs(dx) > abs(drag.translation.height) * 1.6,
+                  model.panel == .none, !model.showSearch, !voice.isPresented else { return }
+            if (model.screen == .apps && dx > 0) || (model.screen == .dashboard && dx < 0) {
+                model.homeButton()
+            }
+        }
+    }
+
     var body: some View {
         GeometryReader { geo in
-            let sidebarW = min(max(geo.size.width * 0.098, 68), 84)
-            HStack(spacing: 10) {
+            let sidebarW = min(max(geo.size.width * 0.105, 66), 86)
+            HStack(spacing: 12) {
                 Sidebar()
                     .frame(width: sidebarW)
                 ZStack {
                     Group {
                         switch model.screen {
-                        case .dashboard: DashboardView()
-                        case .apps: AppGridView()
+                        case .dashboard:
+                            DashboardView().simultaneousGesture(pageSwipe)
+                                .transition(reduced ? .opacity : .move(edge: .leading))
+                        case .apps:
+                            AppGridView().simultaneousGesture(pageSwipe)
+                                .transition(reduced ? .opacity : .move(edge: .trailing))
                         case .map: MapScreen()
                         }
                     }
-                    .transition(.opacity)
+                    .opacity(model.panel == .none ? 1 : 0)
+                    .allowsHitTesting(model.panel == .none)
+                    .accessibilityHidden(model.panel != .none)
+                    .clipped()
                     if model.panel != .none {
                         PanelScreen()
                             .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -95,6 +115,12 @@ struct RootView: View {
         .statusBarHidden(true)
         .persistentSystemOverlays(.hidden)
         .onAppear {
+            if !launched {
+                launched = true
+                if launchGrid && model.screen == .dashboard && model.panel == .none && !model.nav.isNavigating {
+                    model.screen = .apps
+                }
+            }
             model.bootstrap()
             UIApplication.shared.isIdleTimerDisabled = keepAwake
         }
