@@ -23,6 +23,26 @@ kullanılır.
 | Polo paneli | Yolculuk bilgisayarı (mesafe, sürüş süresi, ortalama ve en yüksek hız; sıfırlanabilir). Park yerini kaydeder ve yürüyerek arabaya götürür. |
 | Ayarlar | Tema (otomatik, koyu, açık), uydu, trafik, sesli yönlendirme, Ev ve İş adresi, ses çıkışı kontrolü ve ses testi, ekranı açık tutma. |
 
+## 1.1 ile gelenler
+- **Dönüş okları düzeltildi:** Ok artık Apple'ın talimat metninden değil, rotanın çizgisinden hesaplanıyor
+  (girişteki yön ile çıkıştaki yön arasındaki açı). Dönel kavşakta sola çıkışta sol ok gösterilir.
+- **Akıcı araç işareti:** Konum saniyede bir gelse de işaret ekranın tazelenme hızında ilerler, navigasyonda
+  rotanın üstüne oturur. Kamera da her karede araçla birlikte kayar.
+- **Hız sınırı:** Bulunulan yolun sınırı OpenStreetMap'ten alınır ve haritada, Polo kartında levha olarak
+  görünür. Sınır (ayarlanan pay kadar) 2 saniye aşılırsa levha yanıp söner ve bir kez "Hız sınırı 50" denir.
+  Etiketsiz yollarda yalnızca kesin olan yasal sınır gösterilir (otoyol 120, yerleşim sokağı 50).
+- **Yakıt:** Polo 1.2 TSI için fiziksel tüketim modeli (ağırlık, Cd 0,32, ivme, yokuş, motor freni):
+  anlık L/100, yolculukta yakılan litre ve tutar. Hedef seçilince rotanın yükseklik profiliyle tahmini
+  yakıt ve ₺ gösterilir (varış çubuğunda kalan yakıt). Motor (varsayılan 90 PS, 105 ve 110 seçilebilir) ve benzin fiyatı Ayarlar'da;
+  Polo panelinden aracın göstergesine göre kalibre edilebilir.
+- **WhatsApp:** Uygulamalarda ve sesli komutta ("Ahmet'e WhatsApp at yoldayım"). Sohbet mesaj yazılı açılır,
+  göndermek için ➤'ye bir kez dokunulur (WhatsApp otomatik göndermeye izin vermez).
+- **Arama:** PoloGo'dan başlayan aramada üstte görüşme kartı (kişi, süre) çıkar. iOS hücresel aramayı
+  başka uygulamanın içinde yürütmeye izin vermediği için arama ekranı bir an açılır; görüşme sürerken
+  PoloGo'ya dönülebilir, arama bitince iOS PoloGo'ya kendiliğinden döner.
+- Haritada aracın 3B modeli (Resources/Polo.usdz, SceneKit): gidiş yönüne döner, harita eğildikçe arkadan görünür. Ayarlar > Harita'dan ok işaretine dönülebilir.
+- Polo'nun yan / üst / ön / arka görselleri (kullanıcının çizimleri), yeni uygulama simgesi, CarPlay tarzı simgeler.
+
 ## AUX ve mikrofon
 - iPhone'a **Lightning–3,5 mm** (ya da USB-C–3,5 mm) adaptör takılır, oradan AUX kablosu radyoya gider.
 - Ayarlar > Ses > Çıkış satırında "AUX / Kulaklık çıkışı ✓" yazıyorsa bağlantı doğru. "Çal"

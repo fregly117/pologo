@@ -46,6 +46,8 @@ final class ContactsService: ObservableObject {
     var hasAccess: Bool { status == .authorized || status.rawValue == 4 /* .limited (iOS 18) */ }
 
     private let store = CNContactStore()
+    /// Arama başlatılınca (AppModel bağlar: uygulama içi görüşme kartı)
+    var onCall: ((String?, String) -> Void)?
 
     init() {
         favoriteIDs = UserDefaults.standard.stringArray(forKey: "phone.favorites") ?? []
@@ -134,6 +136,7 @@ final class ContactsService: ObservableObject {
     func call(_ number: String, name: String? = nil) {
         let cleaned = number.filter { $0.isNumber || $0 == "+" }
         guard !cleaned.isEmpty, let url = URL(string: "tel://\(cleaned)") else { return }
+        onCall?(name, cleaned)
         UIApplication.shared.open(url)
         let entry = RecentCall(name: name ?? number, number: cleaned, date: Date())
         recents.insert(entry, at: 0)

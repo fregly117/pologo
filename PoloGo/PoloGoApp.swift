@@ -18,6 +18,10 @@ struct PoloGoApp: App {
                 .environmentObject(model.weather)
                 .environmentObject(model.volume)
                 .environmentObject(model.audio)
+                .environmentObject(model.tracker)
+                .environmentObject(model.speedLimit)
+                .environmentObject(model.fuel)
+                .environmentObject(model.calls)
         }
     }
 }

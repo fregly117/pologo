@@ -4,52 +4,136 @@ import SwiftUI
 struct CarInfoPanel: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var location: LocationService
+    @EnvironmentObject var fuel: FuelService
+    @EnvironmentObject var limits: SpeedLimitService
+    @AppStorage("car.engine") private var engineRaw = PoloEngine.tsi90.rawValue
+    @AppStorage("car.view2") private var view = 0
     @State private var confirmReset = false
+    @State private var calibrating = false
+    @State private var dashboardAvg = ""
+
+    private let views = [("Yan", "PoloSide"), ("Üst", "PoloTop"), ("Ön", "PoloFront"), ("Arka", "PoloRear")]
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                Image("PoloTop")
+        ScrollView {
+            VStack(spacing: 10) {
+                hero
+                HStack(spacing: 8) {
+                    StatTile(value: TR.distance(location.tripDistance), label: "Mesafe", icon: "road.lanes")
+                    StatTile(value: TR.duration(location.tripMovingTime), label: "Süre", icon: "timer")
+                    StatTile(value: "\(Int(location.tripAverageSpeed.rounded()))", label: "Ort. km/h",
+                             icon: "gauge.with.dots.needle.33percent")
+                    StatTile(value: "\(Int(location.tripMaxSpeed.rounded()))", label: "Maks. km/h",
+                             icon: "gauge.with.dots.needle.100percent")
+                }
+                fuelSection
+                parkingSection
+            }
+            .padding(12)
+        }
+        .confirmationDialog("Yolculuk bilgileri sıfırlansın mı?", isPresented: $confirmReset, titleVisibility: .visible) {
+            Button("Sıfırla", role: .destructive) { model.resetTrip() }
+            Button("Vazgeç", role: .cancel) {}
+        }
+        .alert("Aracın göstergesindeki ortalama", isPresented: $calibrating) {
+            TextField("ör. 6,4", text: $dashboardAvg)
+                .keyboardType(.decimalPad)
+            Button("Kaydet") {
+                if let v = Double(dashboardAvg.replacingOccurrences(of: ",", with: ".")), v > 2, v < 25 {
+                    fuel.calibrate(dashboardAverage: v, tripDistance: location.tripDistance)
+                    model.showToast("Yakıt hesabı aracına göre ayarlandı")
+                }
+                dashboardAvg = ""
+            }
+            Button("Vazgeç", role: .cancel) { dashboardAvg = "" }
+        } message: {
+            Text("Yolculuğu sıfırladığın andan beri aracın yol bilgisayarının gösterdiği L/100 km değerini gir. PoloGo hesabını buna göre düzeltir.")
+        }
+    }
+
+    // MARK: Araç
+
+    private var hero: some View {
+        HStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Image(views[min(view, views.count - 1)].1)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(width: 26, height: 54)
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 56, height: 28)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Volkswagen Polo")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(PP.text)
-                    Text("2014 · Beyaz · Sunroof")
-                        .font(.system(size: 11))
-                        .foregroundStyle(PP.sub)
+                    .frame(height: 96)
+                    .frame(maxWidth: 240)
+                    .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 6)
+                    .id(view)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                Picker("", selection: $view.animation(.easeInOut(duration: 0.25))) {
+                    ForEach(views.indices, id: \.self) { i in Text(views[i].0).tag(i) }
                 }
-                Spacer(minLength: 8)
-                Text("Yolculuk · \(TR.dayTime(location.tripStart))")
-                    .font(.system(size: 11, weight: .medium))
+                .pickerStyle(.segmented)
+                .frame(width: 230)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Volkswagen Polo")
+                    .font(.system(size: 19, weight: .bold))
+                    .foregroundStyle(PP.text)
+                Text("2014 · 6C · Beyaz · Sunroof")
+                    .font(.system(size: 13))
                     .foregroundStyle(PP.sub)
-                    .lineLimit(1)
-                Button("Sıfırla") { confirmReset = true }
-                    .font(.system(size: 13, weight: .semibold))
+                Menu {
+                    Picker("Motor", selection: $engineRaw) {
+                        ForEach(PoloEngine.allCases) { e in Text(e.title).tag(e.rawValue) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(PoloEngine(rawValue: engineRaw)?.title ?? "1.2 TSI")
+                            .font(.system(size: 13, weight: .semibold))
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
+                    }
                     .foregroundStyle(PP.accent)
+                }
+                Spacer(minLength: 2)
+                HStack(spacing: 8) {
+                    Text("Yolculuk · \(TR.dayTime(location.tripStart))")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(PP.sub)
+                        .lineLimit(1)
+                    Button("Sıfırla") { confirmReset = true }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(PP.accent)
+                }
             }
-
-            HStack(spacing: 8) {
-                StatTile(value: TR.distance(location.tripDistance), label: "Mesafe", icon: "road.lanes")
-                StatTile(value: TR.duration(location.tripMovingTime), label: "Süre", icon: "timer")
-                StatTile(value: "\(Int(location.tripAverageSpeed.rounded()))", label: "Ort. km/h",
-                         icon: "gauge.with.dots.needle.33percent")
-                StatTile(value: "\(Int(location.tripMaxSpeed.rounded()))", label: "Maks. km/h",
-                         icon: "gauge.with.dots.needle.100percent")
-            }
-
-            parkingSection
             Spacer(minLength: 0)
         }
         .padding(12)
-        .confirmationDialog("Yolculuk bilgileri sıfırlansın mı?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Sıfırla", role: .destructive) { location.resetTrip() }
-            Button("Vazgeç", role: .cancel) {}
+        .ppCard(radius: 16, fill: PP.cardHi)
+    }
+
+    // MARK: Yakıt
+
+    private var fuelSection: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                StatTile(value: "\(TR.decimal(fuel.tripLiters, digits: 2)) L", label: "Yakılan", icon: "fuelpump.fill")
+                StatTile(value: fuel.average(distance: location.tripDistance).map { TR.decimal($0) } ?? "–",
+                         label: "Ort. L/100 km", icon: "chart.line.uptrend.xyaxis")
+                StatTile(value: fuel.instantPer100.map { TR.decimal($0) } ?? (location.speedKmh < 1 ? "\(TR.decimal(fuel.instantPerHour)) L/sa" : "–"),
+                         label: "Anlık L/100", icon: "speedometer")
+                StatTile(value: "₺\(Int((fuel.tripLiters * fuel.price).rounded()))", label: "Yakıt tutarı", icon: "turkishlirasign.circle")
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(PP.sub)
+                Text("GPS hızı, ivme ve yokuştan hesaplanır (\(PoloEngine(rawValue: engineRaw)?.title ?? "1.2 TSI")). Göstergeyle eşitlemek için kalibre et.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(PP.sub)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                PillButton(title: "Kalibre et", icon: "slider.horizontal.3", filled: false) {
+                    calibrating = true
+                }
+                .disabled(location.tripDistance < 5000)
+                .opacity(location.tripDistance < 5000 ? 0.5 : 1)
+            }
+            .padding(.horizontal, 4)
         }
     }
 

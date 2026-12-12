@@ -13,6 +13,7 @@ struct MapPanel: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var nav: NavigationEngine
     @EnvironmentObject var location: LocationService
+    @EnvironmentObject var tracker: PoseTracker
     @AppStorage("map.satellite") private var satellite = false
     @AppStorage("map.traffic") private var traffic = true
     @AppStorage("voiceGuidance") private var voiceGuidance = true
@@ -20,7 +21,13 @@ struct MapPanel: View {
     @State private var position: MapCameraPosition = .userLocation(fallback: .automatic)
     @State private var following = true
     @State private var cameraHeading: Double = 0
+    @State private var cameraPitch: Double = 0
+    @AppStorage("map.car3D") private var car3D = true
     @State private var lastInteraction = Date.distantPast
+    @State private var camDistance: Double = 420
+    @State private var camHeading: Double = 0
+    @State private var camPitch: Double = 60
+    @State private var transitionUntil = Date.distantPast
 
     var body: some View {
         mapView
@@ -28,8 +35,8 @@ struct MapPanel: View {
             .overlay { if compact { compactOverlays } else { overlays } }
             .clipped()
         .animation(.easeInOut(duration: 0.25), value: nav.isNavigating)
-        .onReceive(location.$location.compactMap { $0 }) { loc in
-            followCamera(loc)
+        .onReceive(tracker.$pose.compactMap { $0 }) { pose in
+            followCamera(pose)
         }
         .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in autoReturn() }
         .onChange(of: nav.routeRevision) { _, _ in recenter() }
@@ -52,9 +59,15 @@ struct MapPanel: View {
 
     private var mapView: some View {
         Map(position: $position) {
-            if let loc = location.location {
-                Annotation("", coordinate: loc.coordinate, anchor: .center) {
-                    NavArrow(rotation: arrowHeading - cameraHeading)
+            if let pose = tracker.pose {
+                Annotation("", coordinate: pose.coordinate, anchor: .center) {
+                    let rot = following ? arrowRotationFollowing(pose) : pose.heading - cameraHeading
+                    if car3D {
+                        Polo3DMarker(yaw: rot, pitch: following ? camPitch : cameraPitch,
+                                     size: compact ? 62 : 78)
+                    } else {
+                        NavArrow(rotation: rot)
+                    }
                 }
                 .annotationTitles(.hidden)
             }
@@ -74,7 +87,11 @@ struct MapPanel: View {
         }
         .mapStyle(mapStyle)
         .onMapCameraChange(frequency: .continuous) { context in
-            cameraHeading = context.camera.heading
+            // takipte kamera yönü zaten aracın yönü; her karede durumu değiştirmeyelim
+            if !following {
+                cameraHeading = context.camera.heading
+                cameraPitch = context.camera.pitch
+            }
         }
         .mapControls {
             MapCompass().mapControlVisibility(.hidden)
@@ -85,14 +102,13 @@ struct MapPanel: View {
         .ignoresSafeArea(.container, edges: .trailing)
     }
 
-    private var arrowHeading: Double {
-        let moving = location.course >= 0 && location.speedKmh > 5
-        if moving { return location.course }
-        if nav.isNavigating && nav.routeBearing >= 0 { return nav.routeBearing }
-        return max(location.course, 0)
+    /// Takipte ok, kameranın yönüne göre çizilir (navigasyonda hep yukarı bakar)
+    private func arrowRotationFollowing(_ pose: PoseTracker.Pose) -> Double {
+        pose.heading - camHeading
     }
 
     private func userMovedMap() {
+        if following { cameraHeading = camHeading; cameraPitch = camPitch }
         following = false
         lastInteraction = Date()
     }
@@ -100,41 +116,63 @@ struct MapPanel: View {
     /// Haritayı elle gezdikten sonra araca dönüş (Tesla gibi):
     /// navigasyonda 6 sn, normalde sürerken 10 sn dokunulmazsa.
     private func autoReturn() {
-        guard !following, let loc = location.location else { return }
+        guard !following else { return }
         let idle = Date().timeIntervalSince(lastInteraction)
         if (nav.isNavigating && idle > 6) || (!nav.isNavigating && location.speedKmh > 8 && idle > 10) {
-            following = true
-            followCamera(loc)
+            recenter()
         }
     }
 
-    private func followCamera(_ loc: CLLocation) {
+    /// Kamerayı her karede araca göre konumlar (PoseTracker ~30 kare/sn). Animasyon kullanılmaz:
+    /// hareket zaten akıcı olduğundan harita kaymaz, ışınlanmaz.
+    private func followCamera(_ pose: PoseTracker.Pose, animated: Bool = false) {
         guard following else { return }
+        if !animated && Date() < transitionUntil { return }
         let navigating = nav.isNavigating
-        let speed = location.speedKmh
-        let moving = location.course >= 0 && speed > 5
+        let kmh = pose.speed * 3.6
 
+        var targetDistance: Double
+        var targetPitch: Double
+        var targetHeading: Double
         if navigating {
-            // Yön: giderken araç yönü, dururken rotanın yönü → gideceğin yol hep yukarıda
-            let heading = moving ? location.course : (nav.routeBearing >= 0 ? nav.routeBearing : max(location.course, 0))
-            // Yakınlık: hıza göre; dönüşe yaklaşırken yakınlaşır
-            var distance: Double
-            switch speed {
-            case ..<30: distance = 420
-            case ..<60: distance = 600
-            case ..<90: distance = 850
-            default: distance = 1200
+            switch kmh {
+            case ..<30: targetDistance = 430
+            case ..<60: targetDistance = 600
+            case ..<90: targetDistance = 850
+            default: targetDistance = 1150
             }
-            if nav.distanceToManeuver < 250 { distance = min(distance, 380) }
-            // Araç ekranın alt üçte birinde: kamera aracın önüne bakar
-            let center = Self.offset(loc.coordinate, meters: distance * 0.12, bearing: heading)
-            let camera = MapCamera(centerCoordinate: center, distance: distance, heading: heading, pitch: 60)
-            withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
+            if nav.distanceToManeuver < 250 { targetDistance = min(targetDistance, 380) }
+            targetPitch = 60
+            targetHeading = pose.heading
         } else {
-            let heading = moving ? location.course : 0
-            let camera = MapCamera(centerCoordinate: loc.coordinate, distance: 1800,
-                                   heading: moving ? heading : 0, pitch: 0)
-            withAnimation(.linear(duration: 0.9)) { position = .camera(camera) }
+            targetDistance = kmh > 50 ? 2200 : 1700
+            targetPitch = kmh > 8 ? 45 : 0
+            // sürerken araç yönü yukarıda; dururken son yön korunur (birden kuzeye dönmez)
+            targetHeading = kmh > 8 ? pose.heading : camHeading
+        }
+
+        if animated {
+            camDistance = targetDistance
+            camPitch = targetPitch
+            camHeading = targetHeading
+        } else {
+            camDistance += (targetDistance - camDistance) * 0.04
+            camPitch += (targetPitch - camPitch) * 0.06
+            var dh = targetHeading - camHeading
+            while dh > 180 { dh -= 360 }
+            while dh < -180 { dh += 360 }
+            camHeading = (camHeading + dh * (navigating ? 1 : 0.15) + 360).truncatingRemainder(dividingBy: 360)
+        }
+
+        // navigasyonda araç ekranın alt kısmında: kamera aracın önüne bakar
+        let lead = navigating ? camDistance * 0.12 : 0
+        let center = Self.offset(pose.coordinate, meters: lead, bearing: camHeading)
+        let camera = MapCamera(centerCoordinate: center, distance: camDistance, heading: camHeading, pitch: camPitch)
+        if animated {
+            transitionUntil = Date().addingTimeInterval(0.65)
+            withAnimation(.easeInOut(duration: 0.6)) { position = .camera(camera) }
+        } else {
+            position = .camera(camera)
         }
     }
 
@@ -148,6 +186,9 @@ struct MapPanel: View {
 
     private func showOverview() {
         guard let route = nav.route else { return }
+        cameraHeading = 0
+        cameraPitch = 0
+        lastInteraction = Date()
         following = false
         let r = route.polyline.boundingMapRect
         let padded = r.insetBy(dx: -r.size.width * 0.25, dy: -r.size.height * 0.25)
@@ -158,7 +199,7 @@ struct MapPanel: View {
 
     private func recenter() {
         following = true
-        if let loc = location.location { followCamera(loc) }
+        if let pose = tracker.pose { followCamera(pose, animated: true) }
     }
 
     // MARK: Üst katman
@@ -197,8 +238,9 @@ struct MapPanel: View {
 
             Spacer(minLength: 0)
 
-            HStack(alignment: .bottom) {
+            HStack(alignment: .bottom, spacing: 8) {
                 SpeedBubble()
+                SpeedLimitSign(size: 54)
                 Spacer()
                 if !following {
                     RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
@@ -261,7 +303,6 @@ struct NavArrow: View {
                 .frame(width: 20, height: 24)
                 .offset(y: -1)
                 .rotationEffect(.degrees(rotation))
-                .animation(.easeOut(duration: 0.5), value: rotation)
         }
         .frame(width: 44, height: 44)
     }
@@ -380,10 +421,9 @@ struct ManeuverCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: compact ? 10 : 14) {
-                Image(systemName: nav.maneuverSymbol)
-                    .font(.system(size: compact ? 26 : 32, weight: .bold))
+                ManeuverIcon(maneuver: nav.maneuver, size: compact ? 28 : 34)
                     .foregroundStyle(.white)
-                    .frame(width: compact ? 36 : 44)
+                    .frame(width: compact ? 38 : 46)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(TR.distance(nav.distanceToManeuver))
                         .font(.system(size: compact ? 21 : 25, weight: .bold))
@@ -399,14 +439,13 @@ struct ManeuverCard: View {
             }
             .padding(compact ? 10 : 12)
 
-            if !compact, let after = nav.afterInstruction {
+            if !compact, let after = nav.afterInstruction, let afterM = nav.afterManeuver {
                 Rectangle().fill(.white.opacity(0.18)).frame(height: 0.5)
                 HStack(spacing: 8) {
                     Text("Sonra")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
-                    Image(systemName: NavigationEngine.symbol(for: after))
-                        .font(.system(size: 14, weight: .bold))
+                    ManeuverIcon(maneuver: afterM, size: 15)
                         .foregroundStyle(.white)
                     Text(after)
                         .font(.system(size: 12))
@@ -432,6 +471,12 @@ struct ManeuverCard: View {
 /// Varış saati, kalan süre/mesafe, harita düğmeleri, bitir
 struct TripBar<Buttons: View>: View {
     @EnvironmentObject var nav: NavigationEngine
+    @EnvironmentObject var fuel: FuelService
+
+    private var fuelLeft: Double? {
+        guard let total = nav.route?.distance else { return nil }
+        return fuel.remainingLiters(remaining: nav.remainingDistance, total: total)
+    }
     @ViewBuilder var buttons: () -> Buttons
 
     var body: some View {
@@ -441,6 +486,10 @@ struct TripBar<Buttons: View>: View {
             stat(TR.duration(nav.remainingTime), "kalan")
             divider
             stat(TR.distance(nav.remainingDistance), nav.transport == .walking ? "yürüyüş" : "mesafe")
+            if nav.transport != .walking, let liters = fuelLeft {
+                divider
+                stat("\(TR.decimal(liters, digits: liters < 10 ? 1 : 0)) L", "₺\(Int((liters * fuel.price).rounded())) yakıt")
+            }
             Spacer(minLength: 6)
             HStack(spacing: 6) { buttons() }
             Button {

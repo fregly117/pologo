@@ -12,6 +12,14 @@ struct SettingsPanel: View {
     @AppStorage("map.traffic") private var traffic = true
     @AppStorage("voiceGuidance") private var voiceGuidance = true
     @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage("map.car3D") private var car3D = true
+    @AppStorage("speedLimit.enabled") private var limitOn = true
+    @AppStorage("speedLimit.voice") private var limitVoice = true
+    @AppStorage("speedLimit.tolerance") private var limitTolerance = 5.0
+    @AppStorage("fuel.price") private var fuelPrice = 72.70
+    @AppStorage("fuel.calibration") private var fuelCalibration = 1.0
+    @AppStorage("car.engine") private var engineRaw = PoloEngine.tsi90.rawValue
+    @State private var priceText = ""
 
     var body: some View {
         ScrollView {
@@ -40,6 +48,59 @@ struct SettingsPanel: View {
                     divider
                     placeRow(icon: "briefcase.fill", title: "İş", place: nav.work,
                              set: { model.openSearch(.setWork) }, clear: { nav.work = nil })
+                }
+
+                group("Harita") {
+                    toggleRow(icon: "car.side.fill", title: "Haritada 3B Polo (kapalıysa ok)", isOn: $car3D)
+                }
+
+                group("Hız sınırı") {
+                    toggleRow(icon: "exclamationmark.octagon.fill", title: "Hız sınırını göster", isOn: $limitOn)
+                    divider
+                    toggleRow(icon: "speaker.wave.2.fill", title: "Sınır aşılınca sesli uyar", isOn: $limitVoice)
+                    divider
+                    row(icon: "plusminus", title: "Uyarı payı") {
+                        Picker("", selection: $limitTolerance) {
+                            Text("0").tag(0.0)
+                            Text("+3").tag(3.0)
+                            Text("+5").tag(5.0)
+                            Text("+10").tag(10.0)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 190)
+                    }
+                }
+
+                group("Yakıt") {
+                    row(icon: "engine.combustion.fill", title: "Motor") {
+                        Picker("", selection: $engineRaw) {
+                            ForEach(PoloEngine.allCases) { e in Text(e.title).tag(e.rawValue) }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(PP.accent)
+                    }
+                    divider
+                    row(icon: "fuelpump.fill", title: "Benzin litre fiyatı (₺)") {
+                        TextField("72,70", text: $priceText)
+                            .keyboardType(.decimalPad)
+                            .multilineTextAlignment(.trailing)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(PP.text)
+                            .frame(width: 90)
+                            .onSubmit(savePrice)
+                            .onChange(of: priceText) { _, _ in savePrice() }
+                    }
+                    divider
+                    row(icon: "slider.horizontal.3", title: "Kalibrasyon") {
+                        Text(fuelCalibration == 1 ? "Yok" : "%\(Int(((fuelCalibration - 1) * 100).rounded()))")
+                            .font(.system(size: 13))
+                            .foregroundStyle(PP.sub)
+                        if fuelCalibration != 1 {
+                            Button("Sıfırla") { fuelCalibration = 1 }
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(PP.accent)
+                        }
+                    }
                 }
 
                 group("Müzik") {
@@ -122,7 +183,16 @@ struct SettingsPanel: View {
             }
             .padding(14)
         }
-        .onAppear { audio.refreshRoute() }
+        .onAppear {
+            audio.refreshRoute()
+            priceText = TR.decimal(fuelPrice, digits: 2)
+        }
+    }
+
+    private func savePrice() {
+        if let v = Double(priceText.replacingOccurrences(of: ",", with: ".")), v > 1, v < 1000 {
+            fuelPrice = v
+        }
     }
 
     // MARK: Parçalar

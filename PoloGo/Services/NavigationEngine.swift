@@ -76,11 +76,28 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         return text.isEmpty ? nil : text
     }
 
-    var maneuverSymbol: String {
-        guard let r = route else { return "arrow.up" }
-        if legIndex + 1 >= r.steps.count { return "flag.checkered" }
-        return Self.symbol(for: upcomingInstruction)
+    /// Sonraki manevranın simgesi. Yön, talimat metninden değil rotanın geometrisinden hesaplanır
+    /// (Apple'ın Türkçe metni dönel kavşaklarda ve bazı dönüşlerde yanlış yön veriyordu).
+    var maneuver: Maneuver {
+        guard let r = route else { return .straight }
+        let next = legIndex + 1
+        if next >= r.steps.count { return .arrive }
+        return next < maneuvers.count ? maneuvers[next] : Maneuver.fromText(upcomingInstruction)
     }
+
+    /// "Sonra" satırındaki manevra
+    var afterManeuver: Maneuver? {
+        guard let r = route else { return nil }
+        let i = legIndex + 2
+        guard i < r.steps.count else { return nil }
+        if i == r.steps.count - 1 && r.steps[i].distance < 1 { return .arrive }
+        return i < maneuvers.count ? maneuvers[i] : Maneuver.fromText(r.steps[i].instructions)
+    }
+
+    var maneuverSymbol: String { maneuver.symbol }
+
+    /// Rotaya oturtulmuş son konum (araç işaretinin akıcı ve yolun üstünde gitmesi için)
+    private(set) var snapped: (coordinate: CLLocationCoordinate2D, bearing: Double)?
 
     private let completer = MKLocalSearchCompleter()
     private var lastLocation: CLLocation?
@@ -90,6 +107,7 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
     private var points: [MKMapPoint] = []
     private var cumulative: [Double] = []
     private var legEndIndex: [Int] = []
+    private var maneuvers: [Maneuver] = []
     private var lastSegment = 0
 
     private var announced: Set<String> = []
@@ -218,6 +236,8 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         points = []
         cumulative = []
         legEndIndex = []
+        maneuvers = []
+        snapped = nil
         announced = []
         legIndex = 0
         distanceToManeuver = 0
@@ -255,6 +275,7 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         }
         if !ends.isEmpty { ends[ends.count - 1] = max(0, points.count - 1) }
         legEndIndex = ends
+        maneuvers = computeManeuvers(r)
 
         lastSegment = 0
         legIndex = 0
@@ -274,7 +295,16 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
             completer.region = MKCoordinateRegion(center: location.coordinate,
                                                   latitudinalMeters: 60_000, longitudinalMeters: 60_000)
         }
-        guard let r = route, points.count > 1, !legEndIndex.isEmpty, let p = project(location) else { return }
+        guard let r = route, points.count > 1, !legEndIndex.isEmpty, let p = project(location) else {
+            snapped = nil
+            return
+        }
+        let snapLimit: Double = transport == .walking ? 12 : 28
+        if p.offset < snapLimit && location.horizontalAccuracy < 40 {
+            snapped = (coordinate(atAlong: p.along), bearing(fromAlong: p.along - 8, toAlong: p.along + 18))
+        } else {
+            snapped = nil
+        }
 
         // Rotadan çıkma → yeniden hesapla
         if p.offset > (transport == .walking ? 40 : 60) && location.horizontalAccuracy < 35 {
@@ -385,13 +415,7 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         let startPoint = points[seg]
         var j = seg + 1
         while j < points.count - 1 && cumulative[j] - along < 40 { j += 1 }
-        let a = startPoint.coordinate, b = points[j].coordinate
-        let lat1 = a.latitude * .pi / 180, lat2 = b.latitude * .pi / 180
-        let dLon = (b.longitude - a.longitude) * .pi / 180
-        let y = sin(dLon) * cos(lat2)
-        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
-        let deg = atan2(y, x) * 180 / .pi
-        return deg < 0 ? deg + 360 : deg
+        return Self.bearing(startPoint.coordinate, points[j].coordinate)
     }
 
     // MARK: Yardımcılar
@@ -403,22 +427,75 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
         return (0..<n).map { ptr[$0] }
     }
 
-    static func symbol(for instruction: String) -> String {
-        let t = TR.fold(instruction)
-        if t.contains("u donus") || t.contains("u-donus") || t.contains("u-turn") { return "arrow.uturn.down" }
-        if t.contains("varis") || t.contains("hedef") || t.contains("arrive") || t.contains("destination") {
-            return "flag.checkered"
+    // MARK: Manevra geometrisi
+
+    /// Rota başından `along` metre ilerideki nokta
+    private func mapPoint(atAlong along: Double) -> MKMapPoint {
+        guard let last = cumulative.last, points.count > 1 else { return points.first ?? MKMapPoint() }
+        let a = min(max(along, 0), last)
+        var lo = 0, hi = cumulative.count - 1
+        while hi - lo > 1 {
+            let mid = (lo + hi) / 2
+            if cumulative[mid] <= a { lo = mid } else { hi = mid }
         }
-        if t.contains("donel") || t.contains("kavsag") || t.contains("roundabout") {
-            return "arrow.triangle.turn.up.right.circle"
+        let span = cumulative[hi] - cumulative[lo]
+        let t = span > 0 ? (a - cumulative[lo]) / span : 0
+        let p = points[lo], q = points[hi]
+        return MKMapPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t)
+    }
+
+    func coordinate(atAlong along: Double) -> CLLocationCoordinate2D {
+        mapPoint(atAlong: along).coordinate
+    }
+
+    private func bearing(fromAlong a: Double, toAlong b: Double) -> Double {
+        Self.bearing(mapPoint(atAlong: a).coordinate, mapPoint(atAlong: b).coordinate)
+    }
+
+    static func bearing(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> Double {
+        let lat1 = a.latitude * .pi / 180, lat2 = b.latitude * .pi / 180
+        let dLon = (b.longitude - a.longitude) * .pi / 180
+        let y = sin(dLon) * cos(lat2)
+        let x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLon)
+        let deg = atan2(y, x) * 180 / .pi
+        return deg < 0 ? deg + 360 : deg
+    }
+
+    /// Her adımın başındaki manevrayı rotanın çizgisinden hesaplar: girişteki yön ile
+    /// çıkıştaki yön arasındaki açı (Türkiye: sağdan trafik, dönel kavşak saat yönünün tersine).
+    private func computeManeuvers(_ r: MKRoute) -> [Maneuver] {
+        var list: [Maneuver] = []
+        for (k, step) in r.steps.enumerated() {
+            let text = step.instructions
+            if k == 0 { list.append(.straight); continue }
+            if k == r.steps.count - 1 && step.distance < 1 { list.append(.arrive); continue }
+            let startIdx = legEndIndex[min(k - 1, legEndIndex.count - 1)]
+            let a = cumulative.isEmpty ? 0 : cumulative[startIdx]
+            let len = max(step.distance, 1)
+            let prevLen = max(r.steps[k - 1].distance, 1)
+            let back = min(30, prevLen * 0.9)
+            if back < 8 || a < 8 {
+                // önceki adım çok kısa (ör. başlangıç): yön ölçülemez, metne güven
+                list.append(Maneuver.fromText(text)); continue
+            }
+            let inB = bearing(fromAlong: a - back, toAlong: a - min(3, back * 0.2))
+            let folded = TR.fold(text)
+            let roundabout = folded.contains("donel") || folded.contains("kavsak") || folded.contains("roundabout")
+            let outB: Double
+            if roundabout {
+                // Kavşaktan çıkıştan sonraki yol yönü (kavşak içi kıvrımı atla)
+                let x = min(len, 140)
+                outB = bearing(fromAlong: a + max(x - 30, x * 0.6), toAlong: a + x)
+            } else {
+                let x = min(len, 32)
+                outB = bearing(fromAlong: a + min(3, x * 0.2), toAlong: a + x)
+            }
+            var delta = outB - inB
+            while delta > 180 { delta -= 360 }
+            while delta <= -180 { delta += 360 }
+            list.append(Maneuver.resolve(delta: delta, text: text, roundabout: roundabout))
         }
-        let left = t.contains("sola") || t.contains("solda") || t.contains("sol ") || t.contains("left")
-        let right = t.contains("saga") || t.contains("sagda") || t.contains("sag ") || t.contains("right")
-        let slight = t.contains("hafif") || t.contains("slight") || t.contains("keep") || t.contains("seridi")
-            || t.contains("cikis") || t.contains("exit") || t.contains("bagl")
-        if left { return slight ? "arrow.up.left" : "arrow.turn.up.left" }
-        if right { return slight ? "arrow.up.right" : "arrow.turn.up.right" }
-        return "arrow.up"
+        return list
     }
 
     private func addRecent(_ item: MKMapItem) {
@@ -456,5 +533,66 @@ final class NavigationEngine: NSObject, ObservableObject, MKLocalSearchCompleter
     private static func load(_ key: String) -> SavedPlace? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(SavedPlace.self, from: data)
+    }
+}
+
+/// Dönüş tipi: hangi ok gösterilecek
+enum Maneuver: Equatable {
+    case straight
+    case slight(left: Bool)
+    case turn(left: Bool)
+    case sharp(left: Bool)
+    case uTurn
+    case roundabout(left: Bool, straight: Bool)
+    case arrive
+
+    var symbol: String {
+        switch self {
+        case .straight: return "arrow.up"
+        case .slight(let l): return l ? "arrow.up.left" : "arrow.up.right"
+        case .turn(let l): return l ? "arrow.turn.up.left" : "arrow.turn.up.right"
+        case .sharp(let l): return l ? "arrow.down.left" : "arrow.down.right"
+        case .uTurn: return "arrow.uturn.down"
+        case .roundabout: return "arrow.triangle.turn.up.right.circle"
+        case .arrive: return "flag.checkered"
+        }
+    }
+
+    /// Sola çıkan dönel kavşak simgesi, sağa dönen simgenin aynadaki hâli
+    var mirrored: Bool {
+        if case .roundabout(let l, let straight) = self { return l && !straight }
+        return false
+    }
+
+    static func resolve(delta: Double, text: String, roundabout: Bool) -> Maneuver {
+        let t = TR.fold(text)
+        if t.contains("u donus") || t.contains("u-donus") || t.contains("geri don") || t.contains("u-turn") { return .uTurn }
+        let ad = abs(delta)
+        let left = delta < 0
+        if roundabout {
+            return .roundabout(left: left, straight: ad < 30)
+        }
+        if ad >= 155 { return .uTurn }
+        if ad >= 120 { return .sharp(left: left) }
+        if ad >= 55 { return .turn(left: left) }
+        if ad >= 18 { return .slight(left: left) }
+        // Geometri neredeyse düz: metin "sağdan/soldan devam" diyorsa hafif oku göster
+        let tl = t.contains("sola") || t.contains("soldan") || t.contains("solda")
+        let tr = t.contains("saga") || t.contains("sagdan") || t.contains("sagda")
+        if tl != tr { return .slight(left: tl) }
+        return .straight
+    }
+
+    /// Geometri yoksa yalnızca metinden tahmin
+    static func fromText(_ text: String) -> Maneuver {
+        let t = TR.fold(text)
+        if t.contains("varis") || t.contains("hedef") || t.contains("destination") { return .arrive }
+        if t.contains("u donus") || t.contains("u-donus") { return .uTurn }
+        let left = t.contains("sola") || t.contains("soldan") || t.contains("solda")
+        let right = t.contains("saga") || t.contains("sagdan") || t.contains("sagda")
+        if t.contains("donel") || t.contains("kavsak") { return .roundabout(left: left && !right, straight: !left && !right) }
+        let slight = t.contains("hafif") || t.contains("devam") || t.contains("cikis") || t.contains("bagl")
+        if left != right { return slight ? .slight(left: left) : .turn(left: left) }
+        return .straight
     }
 }

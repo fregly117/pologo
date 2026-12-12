@@ -8,6 +8,7 @@ enum VoiceCommand: Equatable {
     case volume(Float?)                       // nil = sessiz
     case call(words: [String], digits: String?)
     case message(words: [String], body: String)
+    case whatsapp(words: [String], body: String)
     case goHome, goWork, goToCar
     case navigate(candidates: [String])
     case tripStatus
@@ -63,8 +64,12 @@ enum VoiceCommand: Equatable {
             return .call(words: words, digits: nil)
         }
 
-        // 4) Mesaj
-        if let mi = fold.firstIndex(where: { $0.hasPrefix("mesaj") }) {
+        // 4) Mesaj (WhatsApp ya da SMS)
+        let waIndex = fold.firstIndex(where: { $0.hasPrefix("whatsapp") || $0.hasPrefix("vatsap") || $0.hasPrefix("watsap")
+            || $0.hasPrefix("wasap") || $0.hasPrefix("vatsapp") || $0.hasPrefix("watsapp") })
+        if let mi = waIndex ?? fold.firstIndex(where: { $0.hasPrefix("mesaj") }) {
+            var miEnd = mi
+            if waIndex != nil, mi + 1 < fold.count, fold[mi + 1].hasPrefix("mesaj") { miEnd = mi + 1 }
             var recipient: [String] = []
             var bodyTokens: [String] = []
             if let di = fold.firstIndex(of: "diye"), di > 0 {
@@ -73,7 +78,7 @@ enum VoiceCommand: Equatable {
                 bodyTokens = Array(orig[1..<di])
             } else {
                 recipient = Array(orig[..<mi])
-                var start = mi + 1
+                var start = miEnd + 1
                 if start < fold.count && messageVerbs.contains(fold[start]) { start += 1 }
                 if start < orig.count { bodyTokens = Array(orig[start...]) }
                 if recipient.isEmpty, let first = bodyTokens.first {
@@ -85,7 +90,7 @@ enum VoiceCommand: Equatable {
             recipient = recipient.filter { !messageVerbs.contains(TR.fold($0)) }
             var body = bodyTokens.joined(separator: " ")
             if let first = body.first { body = String(first).uppercased(with: TR.locale) + body.dropFirst() }
-            return .message(words: recipient, body: body)
+            return waIndex != nil ? .whatsapp(words: recipient, body: body) : .message(words: recipient, body: body)
         }
 
         // 5) Kalan süre

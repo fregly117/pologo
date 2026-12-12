@@ -4,7 +4,7 @@ import MapKit
 import Combine
 
 enum Panel: String {
-    case none, car, phone, music, messages, settings
+    case none, car, phone, music, messages, whatsapp, settings
 
     var title: String {
         switch self {
@@ -13,6 +13,7 @@ enum Panel: String {
         case .phone: return "Telefon"
         case .music: return "Müzik"
         case .messages: return "Mesajlar"
+        case .whatsapp: return "WhatsApp"
         case .settings: return "Ayarlar"
         }
     }
@@ -25,7 +26,7 @@ enum Screen { case dashboard, apps, map }
 
 /// Izgarada ve kenar çubuğunda görünen uygulamalar
 enum AppKind: String, CaseIterable, Identifiable {
-    case maps, music, phone, messages, car, settings, voice, search
+    case maps, music, phone, messages, whatsapp, car, settings, voice, search
 
     var id: String { rawValue }
 
@@ -35,6 +36,7 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return "Müzik"
         case .phone: return "Telefon"
         case .messages: return "Mesajlar"
+        case .whatsapp: return "WhatsApp"
         case .car: return "Polo"
         case .settings: return "Ayarlar"
         case .voice: return "Sesli Komut"
@@ -48,6 +50,7 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return "music.note"
         case .phone: return "phone.fill"
         case .messages: return "message.fill"
+        case .whatsapp: return "phone.bubble.fill"
         case .car: return "car.side.fill"
         case .settings: return "gearshape.fill"
         case .voice: return "mic.fill"
@@ -59,13 +62,14 @@ enum AppKind: String, CaseIterable, Identifiable {
         func c(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
         switch self {
         case .maps: return [c(0x5AC8FA), c(0x0A84FF)]
-        case .music: return [c(0xFF5E7E), c(0xFA2D55)]
-        case .phone: return [c(0x65E07F), c(0x2DBE4E)]
-        case .messages: return [c(0x6EE7A0), c(0x22B35E)]
-        case .car: return [c(0x8E9AAF), c(0x4A5468)]
-        case .settings: return [c(0xA9AEB8), c(0x6E737D)]
-        case .voice: return [c(0xB27BFF), c(0x5E5CE6)]
-        case .search: return [c(0xFFB340), c(0xFF8A00)]
+        case .music: return [c(0xFF6B81), c(0xF3204A)]
+        case .phone: return [c(0x6CF08A), c(0x22B84A)]
+        case .messages: return [c(0x6CF08A), c(0x22B84A)]
+        case .whatsapp: return [c(0x5BEA86), c(0x14A85A)]
+        case .car: return [c(0x3A4456), c(0x141A24)]
+        case .settings: return [c(0xB9BEC8), c(0x6B717C)]
+        case .voice: return [c(0x3B2A70), c(0x0E0B22)]
+        case .search: return [c(0xFFC14D), c(0xFF8A00)]
         }
     }
 
@@ -74,6 +78,7 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return .music
         case .phone: return .phone
         case .messages: return .messages
+        case .whatsapp: return .whatsapp
         case .car: return .car
         case .settings: return .settings
         default: return nil
@@ -85,6 +90,7 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return .music
         case .phone: return .phone
         case .messages: return .messages
+        case .whatsapp: return .whatsapp
         case .car: return .car
         case .settings: return .settings
         case .none: return .phone
@@ -119,10 +125,15 @@ final class AppModel: ObservableObject {
     let weather = WeatherService()
     let volume = VolumeController.shared
     let audio = AudioRouter.shared
+    let tracker = PoseTracker()
+    let speedLimit = SpeedLimitService()
+    let fuel = FuelService()
+    let calls = CallMonitor()
 
     private var bag = Set<AnyCancellable>()
     private var booted = false
     private var toastWork: DispatchWorkItem?
+    private var fuelToastRevision = -1
 
     init() {
         let appleMusic = MusicController()
@@ -140,9 +151,34 @@ final class AppModel: ObservableObject {
             if enabled { AudioRouter.shared.speak(text) }
         }
         location.onLocation = { [weak self] loc in
-            self?.nav.update(location: loc)
-            self?.weather.update(for: loc)
+            guard let self else { return }
+            self.nav.update(location: loc)
+            self.weather.update(for: loc)
+            self.feedTracker(loc)
+            self.speedLimit.update(location: loc, speedKmh: self.location.speedKmh, course: self.location.course)
+            self.fuel.update(location: loc)
         }
+        speedLimit.warn = { limit in
+            AudioRouter.shared.speak("Hız sınırı \(limit).")
+        }
+        contacts.onCall = { [weak self] name, number in
+            self?.calls.willCall(name: name, number: number)
+        }
+        nav.$route
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] route in
+                guard let self else { return }
+                self.fuel.estimate(route: route)
+                guard let route, route.transportType != .walking else { return }
+                // yükseklik verisi gelsin diye kısa bekleyip tahmini göster
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in
+                    guard let self, self.nav.route === route, let l = self.fuel.routeLiters,
+                          self.fuelToastRevision != self.nav.routeRevision else { return }
+                    self.fuelToastRevision = self.nav.routeRevision
+                    self.showToast("Bu yol ≈ \(TR.decimal(l, digits: l < 10 ? 2 : 1)) L benzin · ₺\(Int((l * self.fuel.price).rounded()))")
+                }
+            }
+            .store(in: &bag)
         audio.onWiredDisconnected = { [weak self] in
             self?.autoSaveParking()
         }
@@ -238,6 +274,57 @@ final class AppModel: ObservableObject {
         let work = DispatchWorkItem { [weak self] in self?.toast = nil }
         toastWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.6, execute: work)
+    }
+
+    // MARK: Araç işareti
+
+    /// GPS ölçümünü akıcı işarete verir; navigasyonda rotanın üstüne oturtur
+    private func feedTracker(_ loc: CLLocation) {
+        let speed = max(0, loc.speed)
+        if let snap = nav.snapped {
+            tracker.ingest(coordinate: snap.coordinate, heading: snap.bearing, speed: speed)
+        } else {
+            var heading: Double = -1
+            if loc.course >= 0 && speed > 1.5 { heading = loc.course }
+            else if nav.isNavigating && nav.routeBearing >= 0 { heading = nav.routeBearing }
+            tracker.ingest(coordinate: loc.coordinate, heading: heading, speed: speed < 0.6 ? 0 : speed)
+        }
+    }
+
+    func resetTrip() {
+        location.resetTrip()
+        fuel.resetTrip()
+    }
+
+    // MARK: WhatsApp
+
+    /// Türkiye numarasını WhatsApp biçimine çevirir: 0532… → 90532…
+    static func whatsappNumber(_ raw: String) -> String? {
+        var digits = raw.filter(\.isNumber)
+        if raw.trimmingCharacters(in: .whitespaces).hasPrefix("+") { return digits.isEmpty ? nil : digits }
+        if digits.hasPrefix("00") { digits.removeFirst(2); return digits }
+        if digits.hasPrefix("0") { digits.removeFirst() }
+        if digits.count == 10 && digits.hasPrefix("5") { return "90" + digits }
+        return digits.count >= 10 ? digits : nil
+    }
+
+    var hasWhatsApp: Bool {
+        URL(string: "whatsapp://").map { UIApplication.shared.canOpenURL($0) } ?? false
+    }
+
+    /// WhatsApp'ta kişinin sohbetini, mesaj yazılmış olarak açar (göndermek için ➤'ye dokunulur)
+    func whatsapp(to number: String?, body: String) {
+        var comps = URLComponents()
+        comps.scheme = "whatsapp"
+        comps.host = "send"
+        var items: [URLQueryItem] = []
+        if let number, let wa = Self.whatsappNumber(number) { items.append(URLQueryItem(name: "phone", value: wa)) }
+        if !body.isEmpty { items.append(URLQueryItem(name: "text", value: body)) }
+        comps.queryItems = items.isEmpty ? nil : items
+        guard let url = items.isEmpty ? URL(string: "whatsapp://") : comps.url else { return }
+        UIApplication.shared.open(url) { [weak self] ok in
+            if !ok { self?.showToast("WhatsApp yüklü değil") }
+        }
     }
 
     // MARK: Mesaj
@@ -385,6 +472,17 @@ final class AppModel: ObservableObject {
             }
             respond(body.isEmpty ? "\(c.name) için mesaj açıldı." : "Mesaj hazır, göndermek için dokunun.")
             compose(to: phone.number, body: body)
+
+        case .whatsapp(let words, let body):
+            guard let c = contacts.bestMatch(for: words), let phone = c.primaryPhone else {
+                let who = words.joined(separator: " ")
+                respond(who.isEmpty ? "WhatsApp'ta kime yazayım?" : "Rehberde \(who) bulunamadı.")
+                return
+            }
+            respond("WhatsApp'ta \(c.name) açılıyor.", resumeMusic: false)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                self?.whatsapp(to: phone.number, body: body)
+            }
 
         case .goHome:
             if let home = nav.home {

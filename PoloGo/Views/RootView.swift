@@ -4,6 +4,7 @@ import SwiftUI
 /// tam ekran harita. Uygulamalar CarPlay şablonu gibi kendi sayfasında açılır.
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var calls: CallMonitor
     @EnvironmentObject var voice: VoiceAssistant
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("theme") private var theme = "auto"
@@ -58,6 +59,14 @@ struct RootView: View {
             }
             .ignoresSafeArea()
         }
+        .overlay(alignment: .top) {
+            if calls.isVisible {
+                CallBanner()
+                    .padding(.top, 10)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: calls.phase)
         .overlay(alignment: .top) {
             if let toast = model.toast {
                 ToastView(text: toast)

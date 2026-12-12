@@ -1,30 +1,5 @@
 import SwiftUI
 
-// MARK: - Uygulama simgesi (iOS 26 CarPlay)
-
-struct AppIconView: View {
-    let symbol: String
-    let colors: [Color]
-    var size: CGFloat = 60
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.25, style: .continuous)
-        ZStack {
-            shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-            // cam parıltısı
-            shape.fill(LinearGradient(colors: [.white.opacity(0.38), .white.opacity(0.0)],
-                                      startPoint: .top, endPoint: .center))
-            Image(systemName: symbol)
-                .font(.system(size: size * 0.44, weight: .semibold))
-                .foregroundStyle(.white)
-                .shadow(color: .black.opacity(0.22), radius: 2, x: 0, y: 1)
-        }
-        .frame(width: size, height: size)
-        .overlay(shape.stroke(.white.opacity(0.35), lineWidth: 1))
-        .shadow(color: .black.opacity(0.25), radius: 6, x: 0, y: 3)
-    }
-}
-
 // MARK: - Sol kenar çubuğu
 
 struct Sidebar: View {
@@ -43,17 +18,17 @@ struct Sidebar: View {
                 Spacer(minLength: 6)
 
                 VStack(spacing: 8) {
-                    sideApp(symbol: AppKind.maps.symbol, colors: AppKind.maps.colors, size: icon,
+                    sideApp(AppIconView(app: .maps, size: icon), size: icon,
                             active: model.screen == .map && model.panel == .none) {
                         model.openMap()
                     }
-                    sideApp(symbol: media.source == .appleMusic ? AppKind.music.symbol : media.source.icon,
-                            colors: media.source == .appleMusic ? AppKind.music.colors : media.source.colors,
+                    sideApp(media.source == .appleMusic
+                                ? AppIconView(app: .music, size: icon)
+                                : AppIconView(symbol: media.source.icon, colors: media.source.colors, size: icon),
                             size: icon, active: model.panel == .music) {
                         model.toggle(.music)
                     }
-                    let last = AppKind.from(model.lastApp)
-                    sideApp(symbol: last.symbol, colors: last.colors, size: icon,
+                    sideApp(AppIconView(app: AppKind.from(model.lastApp), size: icon), size: icon,
                             active: model.panel == model.lastApp) {
                         model.toggle(model.lastApp)
                     }
@@ -90,12 +65,12 @@ struct Sidebar: View {
         (model.screen == .dashboard && model.panel == .none) ? "square.grid.3x3.fill" : "rectangle.grid.1x2.fill"
     }
 
-    private func sideApp(symbol: String, colors: [Color], size: CGFloat, active: Bool,
+    private func sideApp(_ iconView: AppIconView, size: CGFloat, active: Bool,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            AppIconView(symbol: symbol, colors: colors, size: size)
+            iconView
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.25 + 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: size * 0.2237 + 4, style: .continuous)
                         .stroke(PP.text.opacity(active ? 0.9 : 0), lineWidth: 2)
                         .padding(-4)
                 )
@@ -181,38 +156,41 @@ struct AppGridView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var media: MediaHub
 
-    private let apps: [AppKind] = [.maps, .music, .phone, .messages, .car, .voice, .search, .settings]
+    private let apps: [AppKind] = [.maps, .music, .phone, .messages, .whatsapp, .car, .voice, .search, .settings]
 
     var body: some View {
         GeometryReader { g in
-            let cols = 4
+            let cols = 5
             let rows = 2
             let cellW = g.size.width / CGFloat(cols)
             let cellH = g.size.height / CGFloat(rows)
-            let icon = max(52, min(cellW - 44, cellH - 56, 92))
+            let icon = max(50, min(cellW - 34, cellH - 50, 88))
             VStack(spacing: 0) {
                 ForEach(0..<rows, id: \.self) { r in
                     HStack(spacing: 0) {
                         ForEach(0..<cols, id: \.self) { c in
-                            let app = apps[r * cols + c]
+                            let index = r * cols + c
+                            if index < apps.count {
+                            let app = apps[index]
                             Button {
                                 model.open(app)
                             } label: {
                                 VStack(spacing: 8) {
-                                    AppIconView(symbol: symbol(app), colors: colors(app), size: icon)
+                                    iconView(app, size: icon)
                                     Text(app.title)
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(PP.text)
                                         .lineLimit(1)
-                                        .minimumScaleFactor(0.75)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 4)
-                                        .background(PP.cardHi, in: Capsule())
+                                        .minimumScaleFactor(0.7)
+                                        .shadow(color: .black.opacity(0.25), radius: 2, x: 0, y: 1)
                                 }
                                 .frame(width: cellW, height: cellH)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
+                            } else {
+                                Color.clear.frame(width: cellW, height: cellH)
+                            }
                         }
                     }
                 }
@@ -220,12 +198,11 @@ struct AppGridView: View {
         }
     }
 
-    private func symbol(_ app: AppKind) -> String {
-        app == .music && media.source != .appleMusic ? media.source.icon : app.symbol
-    }
-
-    private func colors(_ app: AppKind) -> [Color] {
-        app == .music && media.source != .appleMusic ? media.source.colors : app.colors
+    private func iconView(_ app: AppKind, size: CGFloat) -> AppIconView {
+        if app == .music && media.source != .appleMusic {
+            return AppIconView(symbol: media.source.icon, colors: media.source.colors, size: size)
+        }
+        return AppIconView(app: app, size: size)
     }
 }
 
@@ -331,6 +308,7 @@ struct NowPlayingCard: View {
 
 /// Polo widget'ı: hız, yolculuk / sonraki dönüş, aracın üstten görünümü
 struct PoloWidget: View {
+    @EnvironmentObject var limits: SpeedLimitService
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var location: LocationService
     @EnvironmentObject var nav: NavigationEngine
@@ -342,7 +320,7 @@ struct PoloWidget: View {
                     Text("\(Int(location.speedKmh.rounded()))")
                         .font(.system(size: 58, weight: .semibold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(PP.text)
+                        .foregroundStyle(limits.isOver ? PP.red : PP.text)
                         .contentTransition(.numericText())
                         .animation(.easeOut(duration: 0.25), value: Int(location.speedKmh.rounded()))
                         .lineLimit(1)
@@ -358,12 +336,18 @@ struct PoloWidget: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Image("PoloTop")
-                .resizable()
-                .interpolation(.high)
-                .scaledToFit()
-                .frame(maxWidth: 70)
-                .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 5)
+            ZStack(alignment: .topTrailing) {
+                Image("PoloTop")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .frame(maxWidth: 66)
+                    .shadow(color: .black.opacity(0.35), radius: 8, x: 0, y: 5)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                SpeedLimitSign(size: 40)
+                    .offset(x: 6, y: -4)
+            }
+            .frame(width: 84)
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -376,8 +360,7 @@ struct PoloWidget: View {
     @ViewBuilder private var info: some View {
         if nav.isNavigating {
             HStack(spacing: 8) {
-                Image(systemName: nav.maneuverSymbol)
-                    .font(.system(size: 22, weight: .bold))
+                ManeuverIcon(maneuver: nav.maneuver, size: 22)
                     .foregroundStyle(PP.accent)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(TR.distance(nav.distanceToManeuver))
@@ -403,18 +386,7 @@ struct PoloWidget: View {
                     .frame(height: 44)
             }
         } else {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(TR.distance(location.tripDistance))
-                    .font(.system(size: 19, weight: .bold))
-                    .monospacedDigit()
-                    .foregroundStyle(PP.text)
-                    .lineLimit(1)
-                Text(location.parking != nil ? "Yolculuk · park kayıtlı" : "Yolculuk")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(PP.sub)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
+            FuelSummary(compact: true)
         }
     }
 }
@@ -433,13 +405,14 @@ struct MapScreen: View {
 /// Haritada sol altta hız balonu
 struct SpeedBubble: View {
     @EnvironmentObject var location: LocationService
+    @EnvironmentObject var limits: SpeedLimitService
 
     var body: some View {
         VStack(spacing: -2) {
             Text("\(Int(location.speedKmh.rounded()))")
                 .font(.system(size: 24, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(PP.text)
+                .foregroundStyle(limits.isOver ? PP.red : PP.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
             Text("km/h")
@@ -494,6 +467,7 @@ struct PanelScreen: View {
                 case .phone: PhonePanel()
                 case .music: MusicPanel()
                 case .messages: MessagesPanel()
+                case .whatsapp: WhatsAppPanel()
                 case .settings: SettingsPanel()
                 case .none: EmptyView()
                 }
