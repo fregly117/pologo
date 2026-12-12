@@ -48,7 +48,6 @@ targets:
               - pologo
         LSApplicationQueriesSchemes:
           - spotify
-          - whatsapp
           - youtubemusic
           - music
           - shortcuts

@@ -141,8 +141,8 @@ struct AppGridView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var media: MediaHub
 
-    // Sesli komut her sayfada kenar çubuğunda.
-    private let apps: [AppKind] = [.phone, .music, .maps, .messages, .car, .whatsapp, .search, .settings]
+    // Sesli komuta hem ızgaradan hem kenar çubuğundan erişilir.
+    private let apps: [AppKind] = [.phone, .music, .maps, .messages, .car, .voice, .search, .settings]
 
     var body: some View {
         GeometryReader { g in
@@ -498,7 +498,6 @@ struct PanelScreen: View {
                 case .phone: PhonePanel()
                 case .music: MusicPanel()
                 case .messages: MessagesPanel()
-                case .whatsapp: WhatsAppPanel()
                 case .settings: SettingsPanel()
                 case .none: EmptyView()
                 }

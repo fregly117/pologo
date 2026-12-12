@@ -35,8 +35,6 @@ kullanılır.
   anlık L/100, yolculukta yakılan litre ve tutar. Hedef seçilince rotanın yükseklik profiliyle tahmini
   yakıt ve ₺ gösterilir (varış çubuğunda kalan yakıt). Motor (varsayılan 90 PS, 105 ve 110 seçilebilir) ve benzin fiyatı Ayarlar'da;
   Polo panelinden aracın göstergesine göre kalibre edilebilir.
-- **WhatsApp:** Uygulamalarda ve sesli komutta ("Ahmet'e WhatsApp at yoldayım"). Sohbet mesaj yazılı açılır,
-  göndermek için ➤'ye bir kez dokunulur (WhatsApp otomatik göndermeye izin vermez).
 - **Arama:** PoloGo'dan başlayan aramada üstte görüşme kartı (kişi, süre) çıkar. iOS hücresel aramayı
   başka uygulamanın içinde yürütmeye izin vermediği için arama ekranı bir an açılır; görüşme sürerken
   PoloGo'ya dönülebilir, arama bitince iOS PoloGo'ya kendiliğinden döner.
@@ -99,3 +97,7 @@ PoloGo/
   Views/Panels/              Polo, Telefon, Müzik, Mesajlar, Ayarlar
   Assets.xcassets            Polo görseli, uygulama ikonu
 ```
+
+## YouTube Music kitaplığı
+
+Kitaplık → Ara bölümünde şarkı veya sanatçı adını yazıp Ara düğmesine dokun. Sonuçta bir parçaya dokununca mevcut oynatıcı o parçayı açar. Web sekmesi giriş, listeler ve doğrudan site kullanımı için ayrılmıştır. Arama sonuçları sitenin sunduğu bağlantılara bağlıdır.

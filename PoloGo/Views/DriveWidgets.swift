@@ -238,7 +238,6 @@ struct AppIconView: View {
         case .phone: values = [0x82FC76, 0x24DC55, 0x00AC31]
         case .messages: values = [0x87FB71, 0x36EA57, 0x0DB536]
         case .music: values = [0xFF748B, 0xFF294E, 0xE90038]
-        case .whatsapp: values = [0x6BF68E, 0x19D962, 0x00A744]
         case .car: values = [0x0AC5EC, 0x1464DC, 0x041943]
         case .settings: values = [0xF6F8FC, 0xB4B9C4, 0x787E8A]
         case .search: values = [0x67ECFF, 0x197BFF, 0x3934DC]
@@ -290,9 +289,6 @@ struct AppIconView: View {
         case .phone: glyph("phone.fill", 0.64)
         case .music: glyph("music.note", 0.72)
         case .messages: glyph("message.fill", 0.75)
-        case .whatsapp:
-            glyph("message", 0.76)
-            glyph("phone.fill", 0.36).offset(y: -size * 0.034)
         case .settings:
             Circle().fill(Color(white: 0.19).gradient).padding(size * 0.085)
             ForEach(0..<24, id: \.self) { i in

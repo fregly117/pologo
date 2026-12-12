@@ -6,6 +6,8 @@ struct MusicPanel: View {
     @EnvironmentObject var media: MediaHub
 
     @State private var library = false
+    @State private var showYTLibrary = false
+    @StateObject private var finder = PoloMusicFinder()
 
     var body: some View {
         GeometryReader { geo in
@@ -14,7 +16,10 @@ struct MusicPanel: View {
                 HStack(spacing: 8) {
                     SourcePicker()
                     Spacer(minLength: 0)
-                    Button { library.toggle() } label: {
+                    Button {
+                        if media.source == .youtubeMusic { showYTLibrary = true }
+                        else { library.toggle() }
+                    } label: {
                         Label(library ? "Şimdi Çalıyor" : "Kitaplık",
                               systemImage: library ? "waveform" : "music.note.list")
                             .font(.system(size: 15, weight: .semibold))
@@ -46,7 +51,14 @@ struct MusicPanel: View {
                 }
             }
             .environment(\.colorScheme, library ? scheme : .dark)
-            .onChange(of: media.source) { _, _ in library = true }
+            .onChange(of: media.source) { _, source in
+                library = source != .youtubeMusic
+                showYTLibrary = source == .youtubeMusic
+            }
+            .fullScreenCover(isPresented: $showYTLibrary) {
+                PoloYTLibrary(finder: finder)
+                    .environment(\.colorScheme, scheme)
+            }
         }
     }
 
@@ -55,49 +67,8 @@ struct MusicPanel: View {
         switch media.source {
         case .appleMusic: AppleLibraryView()
         case .spotify: SpotifyLibraryView()
-        case .youtubeMusic: YTMusicPane()
+        case .youtubeMusic: EmptyView()
         case .other: BridgeInfoView()
-        }
-    }
-}
-
-/// Uygulama içi YouTube Music sayfası: giriş, arama, listeler. Seçilen şarkı PoloGo'da çalar.
-struct YTMusicPane: View {
-    @ObservedObject private var yt = YTMusicPlayer.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Button { yt.goBack() } label: {
-                    Image(systemName: "chevron.backward").accessibilityLabel("Önceki sayfa")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(PP.text)
-                        .frame(width: 44, height: 44)
-                        .background(PP.cardHi, in: Capsule())
-                }
-                Button { yt.goHome() } label: {
-                    Image(systemName: "house.fill").accessibilityLabel("YouTube Music ana sayfası")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(PP.text)
-                        .frame(width: 44, height: 44)
-                        .background(PP.cardHi, in: Capsule())
-                }
-                Text("YouTube Music")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(PP.sub)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if yt.isLoading {
-                    ProgressView().controlSize(.small)
-                }
-            }
-            .buttonStyle(PressableStyle())
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-
-            YTMusicWebContainer()
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .padding([.horizontal, .bottom], 8)
         }
     }
 }

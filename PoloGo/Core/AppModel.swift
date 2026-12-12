@@ -4,7 +4,7 @@ import MapKit
 import Combine
 
 enum Panel: String {
-    case none, car, phone, music, messages, whatsapp, settings
+    case none, car, phone, music, messages, settings
 
     var title: String {
         switch self {
@@ -13,7 +13,6 @@ enum Panel: String {
         case .phone: return "Telefon"
         case .music: return "Müzik"
         case .messages: return "Mesajlar"
-        case .whatsapp: return "WhatsApp"
         case .settings: return "Ayarlar"
         }
     }
@@ -26,7 +25,7 @@ enum Screen { case dashboard, apps, map }
 
 /// Izgarada ve kenar çubuğunda görünen uygulamalar
 enum AppKind: String, CaseIterable, Identifiable {
-    case maps, music, phone, messages, whatsapp, car, settings, voice, search
+    case maps, music, phone, messages, car, settings, voice, search
 
     var id: String { rawValue }
 
@@ -36,7 +35,6 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return "Müzik"
         case .phone: return "Telefon"
         case .messages: return "Mesajlar"
-        case .whatsapp: return "WhatsApp"
         case .car: return "Polo"
         case .settings: return "Ayarlar"
         case .voice: return "Sesli Komut"
@@ -50,7 +48,6 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return "music.note"
         case .phone: return "phone.fill"
         case .messages: return "message.fill"
-        case .whatsapp: return "phone.bubble.fill"
         case .car: return "car.side.fill"
         case .settings: return "gearshape.fill"
         case .voice: return "mic.fill"
@@ -65,7 +62,6 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return [c(0xFF6B81), c(0xF3204A)]
         case .phone: return [c(0x6CF08A), c(0x22B84A)]
         case .messages: return [c(0x6CF08A), c(0x22B84A)]
-        case .whatsapp: return [c(0x5BEA86), c(0x14A85A)]
         case .car: return [c(0x3A4456), c(0x141A24)]
         case .settings: return [c(0xB9BEC8), c(0x6B717C)]
         case .voice: return [c(0x3B2A70), c(0x0E0B22)]
@@ -78,7 +74,6 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return .music
         case .phone: return .phone
         case .messages: return .messages
-        case .whatsapp: return .whatsapp
         case .car: return .car
         case .settings: return .settings
         default: return nil
@@ -90,7 +85,6 @@ enum AppKind: String, CaseIterable, Identifiable {
         case .music: return .music
         case .phone: return .phone
         case .messages: return .messages
-        case .whatsapp: return .whatsapp
         case .car: return .car
         case .settings: return .settings
         case .none: return .phone
@@ -296,37 +290,6 @@ final class AppModel: ObservableObject {
         fuel.resetTrip()
     }
 
-    // MARK: WhatsApp
-
-    /// Türkiye numarasını WhatsApp biçimine çevirir: 0532… → 90532…
-    static func whatsappNumber(_ raw: String) -> String? {
-        var digits = raw.filter(\.isNumber)
-        if raw.trimmingCharacters(in: .whitespaces).hasPrefix("+") { return digits.isEmpty ? nil : digits }
-        if digits.hasPrefix("00") { digits.removeFirst(2); return digits }
-        if digits.hasPrefix("0") { digits.removeFirst() }
-        if digits.count == 10 && digits.hasPrefix("5") { return "90" + digits }
-        return digits.count >= 10 ? digits : nil
-    }
-
-    var hasWhatsApp: Bool {
-        URL(string: "whatsapp://").map { UIApplication.shared.canOpenURL($0) } ?? false
-    }
-
-    /// WhatsApp'ta kişinin sohbetini, mesaj yazılmış olarak açar (göndermek için ➤'ye dokunulur)
-    func whatsapp(to number: String?, body: String) {
-        var comps = URLComponents()
-        comps.scheme = "whatsapp"
-        comps.host = "send"
-        var items: [URLQueryItem] = []
-        if let number, let wa = Self.whatsappNumber(number) { items.append(URLQueryItem(name: "phone", value: wa)) }
-        if !body.isEmpty { items.append(URLQueryItem(name: "text", value: body)) }
-        comps.queryItems = items.isEmpty ? nil : items
-        guard let url = items.isEmpty ? URL(string: "whatsapp://") : comps.url else { return }
-        UIApplication.shared.open(url) { [weak self] ok in
-            if !ok { self?.showToast("WhatsApp yüklü değil") }
-        }
-    }
-
     // MARK: Mesaj
 
     func compose(to number: String?, body: String) {
@@ -472,17 +435,6 @@ final class AppModel: ObservableObject {
             }
             respond(body.isEmpty ? "\(c.name) için mesaj açıldı." : "Mesaj hazır, göndermek için dokunun.")
             compose(to: phone.number, body: body)
-
-        case .whatsapp(let words, let body):
-            guard let c = contacts.bestMatch(for: words), let phone = c.primaryPhone else {
-                let who = words.joined(separator: " ")
-                respond(who.isEmpty ? "WhatsApp'ta kime yazayım?" : "Rehberde \(who) bulunamadı.")
-                return
-            }
-            respond("WhatsApp'ta \(c.name) açılıyor.", resumeMusic: false)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                self?.whatsapp(to: phone.number, body: body)
-            }
 
         case .goHome:
             if let home = nav.home {
