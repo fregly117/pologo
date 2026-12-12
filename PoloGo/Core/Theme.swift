@@ -21,15 +21,18 @@ extension Color {
 }
 
 enum PP {
+    static let lagoon = Color(light: 0x00696C, dark: 0x68E5D4)
+    static let sky = Color(light: 0x005BB7, dark: 0x77BBFF)
+    static let solid = Color(light: 0xEDF3FA, dark: 0x122136)
     // iOS 26 CarPlay: duvar kağıdı üzerinde yarı saydam cam katmanlar
     static let bg      = Color(light: 0xDCE6F1, dark: 0x060E1B)
     static let panel   = Color(light: 0xE3E8EF, dark: 0x0B1322)
     static let card    = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.62, darkAlpha: 0.09)
-    static let cardHi  = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.15)
-    static let sheet   = Color(light: 0xF4F6FA, dark: 0x0A1222, lightAlpha: 0.84, darkAlpha: 0.84)
+    static let cardHi  = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.115)
+    static let sheet   = Color(light: 0xF4F6FA, dark: 0x071526, lightAlpha: 0.84, darkAlpha: 0.89)
     static let dock    = Color(light: 0xF6F6F7, dark: 0x101113)
-    static let text    = Color(light: 0x0C0D10, dark: 0xF5F6F8)
-    static let sub     = Color(light: 0x5C616B, dark: 0x9EA3AD)
+    static let text    = Color(light: 0x0C0D10, dark: 0xFAFCFF)
+    static let sub     = Color(light: 0x435167, dark: 0xB8C5D7)
     static let line    = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.13)
     static let road    = Color(light: 0xCDCFD4, dark: 0x17181B)
     static let roadLine = Color(light: 0xFFFFFF, dark: 0x5A5D64)
@@ -57,21 +60,27 @@ extension Color {
 struct LiquidGlass<S: Shape>: ViewModifier {
     let shape: S
     var interactive = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            if interactive {
-                content.glassEffect(.regular.interactive(), in: shape)
-            } else {
-                content.glassEffect(.regular, in: shape)
-            }
+        if opaque {
+            content.background(PP.solid, in: shape)
+                .overlay(shape.stroke(PP.line, lineWidth: 1).allowsHitTesting(false))
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                if interactive {
+                    content.glassEffect(.regular.interactive(), in: shape)
+                } else {
+                    content.glassEffect(.regular, in: shape)
+                }
+            } else {
+                fallback(content)
+            }
+            #else
             fallback(content)
+            #endif
         }
-        #else
-        fallback(content)
-        #endif
     }
 
     private func fallback(_ content: Content) -> some View {
@@ -89,10 +98,11 @@ struct LiquidGlass<S: Shape>: ViewModifier {
 
 /// Büyük sayfalar için okunaklı (daha koyu) cam
 struct SheetGlass<S: Shape>: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var opaque
     let shape: S
     func body(content: Content) -> some View {
         content
-            .background(PP.sheet, in: shape)
+            .background(opaque ? PP.solid : PP.sheet, in: shape)
             .background(.regularMaterial, in: shape)
             .overlay(
                 shape.stroke(
@@ -119,38 +129,61 @@ struct Wallpaper: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let dark = scheme == .dark
-        GeometryReader { g in
-            let w = g.size.width, h = g.size.height
+        GeometryReader { geo in
+            let width = geo.size.width
+            let height = geo.size.height
             ZStack {
-                LinearGradient(colors: dark
-                               ? [Color(uiColor: UIColor(hex: 0x05101E)), Color(uiColor: UIColor(hex: 0x0A1A33))]
-                               : [Color(uiColor: UIColor(hex: 0xE4EEF7)), Color(uiColor: UIColor(hex: 0xC9DAEE))],
+                LinearGradient(colors: [Color(light: 0xA1E3D9, dark: 0x075956),
+                                        Color(light: 0xD5E7FA, dark: 0x05172F),
+                                        Color(light: 0x91B9EA, dark: 0x133883)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle()
-                    .fill(Color(uiColor: UIColor(hex: dark ? 0x0E6F62 : 0x8AD8C8)))
-                    .frame(width: w * 0.85, height: w * 0.85)
-                    .offset(x: -w * 0.18, y: -h * 0.55)
-                    .blur(radius: 60)
-                    .opacity(dark ? 0.85 : 0.7)
-                Ellipse()
-                    .fill(Color(uiColor: UIColor(hex: dark ? 0x173C86 : 0x8FB4F2)))
-                    .frame(width: w * 1.0, height: h * 1.5)
-                    .offset(x: w * 0.42, y: h * 0.42)
-                    .blur(radius: 26)
-                    .opacity(dark ? 0.9 : 0.75)
-                Ellipse()
-                    .stroke(Color.white.opacity(dark ? 0.12 : 0.35), lineWidth: 1.2)
-                    .frame(width: w * 1.0, height: h * 1.5)
-                    .offset(x: w * 0.42, y: h * 0.42)
-            }
-            .frame(width: w, height: h)
-            .clipped()
+                RadialGradient(colors: [Color(light: 0x74D9D0, dark: 0x00847E), .clear],
+                               center: UnitPoint(x: 0.26, y: 0), startRadius: 0, endRadius: width * 0.52)
+                ForEach(0..<3, id: \.self) { i in
+                    let inset = CGFloat(i) * height * 0.16
+                    let curve = Path { p in
+                        p.move(to: CGPoint(x: width * 0.12 + inset, y: height))
+                        p.addCurve(to: CGPoint(x: width, y: inset),
+                                   control1: CGPoint(x: width * 0.5, y: height * 0.98),
+                                   control2: CGPoint(x: width * 0.51, y: inset - height * 0.12))
+                        p.addLine(to: CGPoint(x: width, y: height))
+                        p.closeSubpath()
+                    }
+                    curve.fill(LinearGradient(colors: [PP.sky.opacity(0.19), .clear, PP.lagoon.opacity(0.14)],
+                                              startPoint: .top, endPoint: .bottomTrailing))
+                    curve.stroke(.white.opacity(scheme == .dark ? 0.12 : 0.32), lineWidth: 0.8)
+                }
+            }.clipped()
         }
-        .drawingGroup()
         .ignoresSafeArea()
     }
 }
+
+/// Tek seçimli, tam genişlikte dokunma alanları.
+struct DriveTabs: View {
+    let items: [String]
+    @Binding var selection: Int
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { i in
+                Button { selection = i } label: {
+                    Text(items[i])
+                        .font(.system(size: 14, weight: selection == i ? .bold : .medium))
+                        .foregroundStyle(selection == i ? PP.text : PP.sub)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .background(selection == i ? PP.cardHi : Color.clear, in: Capsule())
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityAddTraits(selection == i ? .isSelected : [])
+            }
+        }
+        .padding(2).background(PP.card, in: Capsule())
+    }
+}
+
+// MARK: - Ortak görünümler
 
 // MARK: - Ortak görünümler
 
@@ -159,8 +192,10 @@ struct CardBackground: ViewModifier {
     var fill: Color = PP.card
     func body(content: Content) -> some View {
         content
-            .background(fill)
+            .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .strokeBorder(PP.line.opacity(0.62), lineWidth: 0.7).allowsHitTesting(false))
     }
 }
 
@@ -195,9 +230,10 @@ struct RoundIconButton: View {
 
 /// Basınca hafif küçülen düğme stili
 struct PressableStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .scaleEffect(configuration.isPressed && !reduced ? 0.965 : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -211,7 +247,7 @@ struct SearchField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").foregroundStyle(PP.sub)
+            Image(systemName: "magnifyingglass").foregroundStyle(PP.sky)
             TextField(placeholder, text: $text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -220,14 +256,13 @@ struct SearchField: View {
                 .foregroundStyle(PP.text)
             if !text.isEmpty {
                 Button { text = "" } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub).frame(width: 44, height: 44).accessibilityLabel("Temizle")
                 }
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: 38)
-        .background(PP.cardHi)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .frame(height: 46)
+        .background(PP.cardHi, in: Capsule())
     }
 }
 
@@ -261,7 +296,7 @@ struct Avatar: View {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 ZStack {
-                    color
+                    LinearGradient(colors: [color, color.opacity(0.74)], startPoint: .topLeading, endPoint: .bottomTrailing)
                     Text(initials)
                         .font(.system(size: size * 0.36, weight: .semibold))
                         .foregroundStyle(.white)
@@ -278,7 +313,7 @@ struct SectionTitle: View {
     let text: String
     var body: some View {
         Text(text.uppercased(with: TR.locale))
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 12, weight: .bold))
             .tracking(0.6)
             .foregroundStyle(PP.sub)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -297,7 +332,7 @@ struct EmptyHint: View {
             Image(systemName: icon).font(.system(size: 28)).foregroundStyle(PP.sub)
             Text(text).font(.subheadline).foregroundStyle(PP.sub).multilineTextAlignment(.center)
             if let actionTitle, let action {
-                Button(actionTitle, action: action)
+                Button(action: action) { Text(actionTitle).padding(.horizontal, 14).frame(minHeight: 44).background(PP.cardHi, in: Capsule()) }
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(PP.accent)
             }

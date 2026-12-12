@@ -34,25 +34,24 @@ struct SearchOverlay: View {
                             .foregroundStyle(PP.text)
                         if !nav.query.isEmpty {
                             Button { nav.query = "" } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub)
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub).frame(width: 44, height: 44).accessibilityLabel("Temizle")
                             }
                         }
                     }
                     .padding(.horizontal, 12)
-                    .frame(height: 42)
+                    .frame(height: 46)
                     .background(PP.cardHi)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(Capsule())
 
-                    Button("Vazgeç") { close() }
+                    Button { close() } label: { Text("Vazgeç").padding(.horizontal, 12).frame(height: 44).background(PP.card, in: Capsule()) }
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PP.accent)
                 }
 
-                if model.searchPurpose == .navigate && nav.query.isEmpty {
-                    quickRow
-                }
-
                 ScrollView {
+                    if model.searchPurpose == .navigate && nav.query.isEmpty {
+                        quickRow.padding(.bottom, 4)
+                    }
                     LazyVStack(spacing: 0) {
                         if nav.query.trimmingCharacters(in: .whitespaces).isEmpty {
                             recentRows
@@ -231,7 +230,7 @@ struct QuickChip: View {
                     .foregroundStyle(PP.text)
             }
             .padding(.horizontal, 12)
-            .frame(height: 34)
+            .frame(height: 44)
             .background(PP.cardHi)
             .clipShape(Capsule())
         }
@@ -250,8 +249,9 @@ struct ResultRow: View {
             HStack(spacing: 12) {
                 Image(systemName: icon)
                     .font(.system(size: 18))
-                    .foregroundStyle(PP.sub)
-                    .frame(width: 28)
+                    .foregroundStyle(PP.sky)
+                    .frame(width: 34, height: 34)
+                    .background(PP.sky.opacity(0.12), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
                         .font(.system(size: 15, weight: .medium))
@@ -266,7 +266,8 @@ struct ResultRow: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, 10)
+            .padding(.vertical, 8)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

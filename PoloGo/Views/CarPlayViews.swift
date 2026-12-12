@@ -10,37 +10,37 @@ struct Sidebar: View {
     var body: some View {
         GeometryReader { g in
             // saat bloğu + 5 düğme dikeyde sığacak şekilde
-            let icon = max(40, min(54, (g.size.height - 118) / 5.0))
+            let icon = max(44, min(54, (g.size.height - 96) / 5))
             VStack(spacing: 0) {
                 ClockBlock()
-                    .padding(.top, 12)
+                    .padding(.top, 8)
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
 
-                VStack(spacing: 8) {
-                    sideApp(AppIconView(app: .maps, size: icon), size: icon,
+                VStack(spacing: 5) {
+                    sideApp(AppIconView(app: .maps, size: icon), size: icon, title: "Haritalar",
                             active: model.screen == .map && model.panel == .none) {
                         model.openMap()
                     }
                     sideApp(media.source == .appleMusic
                                 ? AppIconView(app: .music, size: icon)
                                 : AppIconView(symbol: media.source.icon, colors: media.source.colors, size: icon),
-                            size: icon, active: model.panel == .music) {
+                            size: icon, title: media.source.title, active: model.panel == .music) {
                         model.toggle(.music)
                     }
-                    sideApp(AppIconView(app: AppKind.from(model.lastApp), size: icon), size: icon,
+                    sideApp(AppIconView(app: AppKind.from(model.lastApp), size: icon), size: icon, title: model.lastApp.title,
                             active: model.panel == model.lastApp) {
                         model.toggle(model.lastApp)
                     }
                 }
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
 
                 SideMicButton(size: icon, listening: voice.phase == .listening) {
                     model.startVoice()
                 }
 
-                Spacer(minLength: 6)
+                Spacer(minLength: 2)
 
                 Button {
                     model.homeButton()
@@ -53,8 +53,8 @@ struct Sidebar: View {
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressableStyle())
-                .accessibilityLabel("Ana ekran")
-                .padding(.bottom, 12)
+                .accessibilityLabel(model.screen == .dashboard && model.panel == .none ? "Uygulamalar" : "Gösterge")
+                .padding(.bottom, 8)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -65,19 +65,21 @@ struct Sidebar: View {
         (model.screen == .dashboard && model.panel == .none) ? "square.grid.3x3.fill" : "rectangle.grid.1x2.fill"
     }
 
-    private func sideApp(_ iconView: AppIconView, size: CGFloat, active: Bool,
+    private func sideApp(_ iconView: AppIconView, size: CGFloat, title: String, active: Bool,
                          action: @escaping () -> Void) -> some View {
         Button(action: action) {
             iconView
                 .overlay(
-                    RoundedRectangle(cornerRadius: size * 0.2237 + 4, style: .continuous)
-                        .stroke(PP.text.opacity(active ? 0.9 : 0), lineWidth: 2)
-                        .padding(-4)
+                    RoundedRectangle(cornerRadius: size * 0.245 + 3, style: .continuous)
+                        .stroke(PP.text.opacity(active ? 0.94 : 0), lineWidth: 2)
+                        .padding(-2.5)
                 )
                 .frame(width: size + 10, height: size + 2)
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
@@ -90,7 +92,7 @@ struct ClockBlock: View {
         TimelineView(.everyMinute) { context in
             VStack(spacing: 3) {
                 Text(TR.time(context.date))
-                    .font(.system(size: 21, weight: .bold, design: .rounded))
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(PP.text)
                     .lineLimit(1)
@@ -164,13 +166,12 @@ struct AppGridView: View {
             let rows = 2
             let cellW = g.size.width / CGFloat(cols)
             let cellH = g.size.height / CGFloat(rows)
-            let icon = max(50, min(cellW - 34, cellH - 50, 88))
+            let icon = max(50, min(cellW - 24, cellH - 42, 86))
             VStack(spacing: 0) {
                 ForEach(0..<rows, id: \.self) { r in
                     HStack(spacing: 0) {
-                        ForEach(0..<cols, id: \.self) { c in
+                        ForEach(0..<(r == 0 ? cols : apps.count - cols), id: \.self) { c in
                             let index = r * cols + c
-                            if index < apps.count {
                             let app = apps[index]
                             Button {
                                 model.open(app)
@@ -188,9 +189,6 @@ struct AppGridView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(PressableStyle())
-                            } else {
-                                Color.clear.frame(width: cellW, height: cellH)
-                            }
                         }
                     }
                 }
@@ -211,14 +209,15 @@ struct AppGridView: View {
 struct DashboardView: View {
     var body: some View {
         GeometryReader { g in
-            let rightW = min(max(g.size.width * 0.40, 236), 300)
+            let rightW = min(max(g.size.width * 0.39, 240), 314)
+            let tileH = max(0, (g.size.height - 10) / 2)
             HStack(spacing: 10) {
                 MapCard()
                 VStack(spacing: 10) {
-                    NowPlayingCard()
-                        .frame(maxHeight: .infinity)
-                    PoloWidget()
-                        .frame(maxHeight: .infinity)
+                    NowPlayingCard(compact: tileH < 157)
+                        .frame(height: tileH)
+                    PoloWidget(compact: tileH < 157)
+                        .frame(height: tileH)
                 }
                 .frame(width: rightW)
             }
@@ -237,20 +236,22 @@ struct MapCard: View {
             .overlay(shape.stroke(.white.opacity(0.18), lineWidth: 1))
             .contentShape(shape)
             .onTapGesture { model.openMap() }
+            .accessibilityAction(named: Text("Haritayı büyüt")) { model.openMap() }
             .shadow(color: .black.opacity(0.2), radius: 10, x: 0, y: 4)
     }
 }
 
 /// Şimdi Çalıyor kartı
 struct NowPlayingCard: View {
+    var compact = false
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var media: MediaHub
     @EnvironmentObject var volume: VolumeController
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                Artwork(image: media.artwork, size: 70, radius: 14, source: media.source)
+        VStack(spacing: compact ? 4 : 7) {
+            HStack(spacing: 10) {
+                Artwork(image: media.artwork, size: compact ? 48 : 62, radius: 13, source: media.source)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(media.title)
                         .font(.system(size: 18, weight: .semibold))
@@ -266,13 +267,12 @@ struct NowPlayingCard: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.show(.music) }
+            .accessibilityAddTraits(.isButton)
 
             if media.hasNowPlaying {
                 ProgressBar(value: media.duration > 0 ? media.position / media.duration : 0)
                     .frame(height: 3)
             }
-
-            Spacer(minLength: 0)
 
             HStack(spacing: 0) {
                 control(volume.volume < 0.01 ? "speaker.slash.fill" : "speaker.wave.1.fill", 16,
@@ -283,13 +283,33 @@ struct NowPlayingCard: View {
                 control("speaker.wave.3.fill", 16, tint: PP.sub) { volume.step(0.0625) }
             }
         }
-        .padding(12)
+        .padding(.horizontal, 10)
+        .padding(.vertical, compact ? 6 : 10)
+        .background(alignment: .topLeading) {
+            if let image = media.artwork {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: 112, height: 96).clipped().blur(radius: 27).opacity(0.24)
+                    .allowsHitTesting(false)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .liquidGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private var playIcon: String {
         media.isPlaying ? "pause.fill" : "play.fill"
+    }
+
+    private func controlTitle(_ icon: String) -> String {
+        switch icon {
+        case "backward.fill": return "Önceki parça"
+        case "forward.fill": return "Sonraki parça"
+        case "pause.fill": return "Duraklat"
+        case "play.fill": return "Oynat"
+        case "speaker.wave.3.fill": return "Sesi artır"
+        default: return "Sesi azalt"
+        }
     }
 
     private func control(_ icon: String, _ size: CGFloat, tint: Color = PP.text,
@@ -299,7 +319,9 @@ struct NowPlayingCard: View {
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .frame(height: compact ? 44 : 48)
+                .background(icon == playIcon ? PP.cardHi : Color.clear, in: Circle())
+                .accessibilityLabel(controlTitle(icon))
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
@@ -308,6 +330,7 @@ struct NowPlayingCard: View {
 
 /// Polo widget'ı: hız, yolculuk / sonraki dönüş, aracın üstten görünümü
 struct PoloWidget: View {
+    var compact = false
     @EnvironmentObject var limits: SpeedLimitService
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var location: LocationService
@@ -318,7 +341,7 @@ struct PoloWidget: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(Int(location.speedKmh.rounded()))")
-                        .font(.system(size: 58, weight: .semibold, design: .rounded))
+                        .font(.system(size: compact ? 44 : 56, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(limits.isOver ? PP.red : PP.text)
                         .contentTransition(.numericText())
@@ -347,20 +370,25 @@ struct PoloWidget: View {
                 SpeedLimitSign(size: 40)
                     .offset(x: 6, y: -4)
             }
-            .frame(width: 84)
+            .frame(width: compact ? 70 : 80)
         }
-        .padding(14)
+        .padding(compact ? 10 : 14)
+        .background(LinearGradient(colors: [PP.lagoon.opacity(0.09), .clear, PP.sky.opacity(0.14)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .liquidGlass(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .onTapGesture { model.show(.car) }
         .onLongPressGesture(minimumDuration: 0.6) { model.saveParkingManually() }
+        .accessibilityAction(named: Text("Polo bilgileri")) { model.show(.car) }
+        .accessibilityAction(named: Text("Park yerini kaydet")) { model.saveParkingManually() }
     }
 
     @ViewBuilder private var info: some View {
         if nav.isNavigating {
             HStack(spacing: 8) {
-                ManeuverIcon(maneuver: nav.maneuver, size: 22)
+                ManeuverIcon(maneuver: nav.maneuver, size: 22, instruction: nav.upcomingInstruction)
                     .foregroundStyle(PP.accent)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(TR.distance(nav.distanceToManeuver))
@@ -440,7 +468,7 @@ struct PanelScreen: View {
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(PP.text)
                         .frame(width: 48, height: 48)
-                        .background(PP.cardHi, in: Circle())
+                        .liquidGlass(Circle(), interactive: true)
                         .contentShape(Circle())
                 }
                 .buttonStyle(PressableStyle())
@@ -453,7 +481,8 @@ struct PanelScreen: View {
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .frame(height: 64)
+            .frame(height: 56)
+            .background(LinearGradient(colors: [PP.sky.opacity(0.10), .clear], startPoint: .leading, endPoint: .trailing))
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 15).onEnded { v in
                 if v.translation.height > 60 { model.closePanel() }

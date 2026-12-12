@@ -6,12 +6,33 @@ import SwiftUI
 struct ManeuverIcon: View {
     let maneuver: Maneuver
     var size: CGFloat = 32
+    var instruction: String = ""
+
+    // Yalnız tek ve açık bir dönüş tarifinde simgenin yönünü eşleştir.
+    private var displayed: Maneuver {
+        let words = TR.tokens(instruction)
+        let turns = zip(words, words.dropFirst()).compactMap { pair -> Bool? in
+            guard ["dön", "dönün", "dönünüz"].contains(pair.1) else { return nil }
+            if pair.0 == "sola" { return true }
+            if pair.0 == "sağa" { return false }
+            return nil
+        }
+        guard turns.count == 1, let left = turns.first else { return maneuver }
+        switch maneuver {
+        case .turn, .slight, .sharp, .straight:
+            if words.contains("hafif") { return .slight(left: left) }
+            if words.contains("keskin") || words.contains("tam") { return .sharp(left: left) }
+            return .turn(left: left)
+        default: return maneuver
+        }
+    }
 
     var body: some View {
-        Image(systemName: maneuver.symbol)
+        let arrow = displayed
+        Image(systemName: arrow.symbol)
             .font(.system(size: size, weight: .bold))
-            .scaleEffect(x: maneuver.mirrored ? -1 : 1, y: 1)
-            .contentTransition(.symbolEffect(.replace))
+            .scaleEffect(x: arrow.mirrored ? -1 : 1, y: 1)
+            .accessibilityHidden(true)
     }
 }
 
@@ -22,6 +43,7 @@ struct SpeedLimitSign: View {
     @EnvironmentObject var limits: SpeedLimitService
     var size: CGFloat = 54
     @State private var flash = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         Group {
@@ -42,14 +64,14 @@ struct SpeedLimitSign: View {
                     Circle()
                         .stroke(Color(uiColor: UIColor(hex: 0xFF3B30)), lineWidth: 4)
                         .padding(-5)
-                        .opacity(limits.isOver ? (flash ? 1 : 0.25) : 0)
+                        .opacity(limits.isOver ? (flash || reduced ? 1 : 0.25) : 0)
                 )
-                .scaleEffect(limits.isOver && flash ? 1.06 : 1)
+                .scaleEffect(limits.isOver && flash && !reduced ? 1.06 : 1)
                 .shadow(color: .black.opacity(0.28), radius: 5, x: 0, y: 2)
                 .opacity(limits.isInferred ? 0.92 : 1)
                 .transition(.scale.combined(with: .opacity))
                 .onChange(of: limits.isOver) { _, over in
-                    if over {
+                    if over && !reduced {
                         withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { flash = true }
                     } else {
                         withAnimation(.easeOut(duration: 0.2)) { flash = false }
@@ -162,7 +184,7 @@ struct FuelSummary: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(secondary)
-                    .font(.system(size: compact ? 11 : 12, weight: .medium))
+                    .font(.system(size: compact ? 12 : 13, weight: .medium))
                     .foregroundStyle(PP.sub)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -210,15 +232,15 @@ struct AppIconView: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.2237, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: size * 0.245, style: .continuous)
         ZStack {
             shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
             art
             // üst cam parıltısı
             shape.fill(LinearGradient(stops: [
-                .init(color: .white.opacity(0.32), location: 0),
+                .init(color: .white.opacity(0.19), location: 0),
                 .init(color: .white.opacity(0.06), location: 0.45),
-                .init(color: .clear, location: 0.5)
+                .init(color: .clear, location: 0.85)
             ], startPoint: .top, endPoint: .bottom))
             .blendMode(.plusLighter)
             .opacity(app == .maps ? 0.5 : 1)
@@ -241,7 +263,7 @@ struct AppIconView: View {
         case .voice: VoiceIconArt(size: size)
         default:
             Image(systemName: symbol)
-                .font(.system(size: size * 0.46, weight: .semibold))
+                .font(.system(size: size * 0.51, weight: .semibold))
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(
                     LinearGradient(colors: [.white, .white.opacity(0.88)], startPoint: .top, endPoint: .bottom))

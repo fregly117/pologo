@@ -6,26 +6,31 @@ struct MusicPanel: View {
     @EnvironmentObject var media: MediaHub
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 10) {
-                SourcePicker()
-                NowPlayingView()
-            }
-            .frame(width: 236)
-            .padding(.vertical, 10)
-            .padding(.horizontal, 12)
-
-            Rectangle().fill(PP.line).frame(width: 0.5)
-
-            Group {
-                switch media.source {
-                case .appleMusic: AppleLibraryView()
-                case .spotify: SpotifyLibraryView()
-                case .youtubeMusic: YTMusicPane()
-                case .other: BridgeInfoView()
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                VStack(spacing: 5) {
+                    SourcePicker()
+                    NowPlayingView(compact: geo.size.height < 308)
                 }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 8)
+                .frame(width: min(298, max(236, geo.size.width * 0.405)))
+                .frame(maxHeight: .infinity)
+                .background(LinearGradient(colors: [(media.source.colors.first ?? PP.sky).opacity(0.14), .clear],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing))
+
+                Rectangle().fill(PP.line).frame(width: 0.5)
+
+                Group {
+                    switch media.source {
+                    case .appleMusic: AppleLibraryView()
+                    case .spotify: SpotifyLibraryView()
+                    case .youtubeMusic: YTMusicPane()
+                    case .other: BridgeInfoView()
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -38,17 +43,17 @@ struct YTMusicPane: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Button { yt.goBack() } label: {
-                    Image(systemName: "chevron.backward")
+                    Image(systemName: "chevron.backward").accessibilityLabel("Önceki sayfa")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(PP.text)
-                        .frame(width: 44, height: 40)
+                        .frame(width: 44, height: 44)
                         .background(PP.cardHi, in: Capsule())
                 }
                 Button { yt.goHome() } label: {
-                    Image(systemName: "house.fill")
+                    Image(systemName: "house.fill").accessibilityLabel("YouTube Music ana sayfası")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(PP.text)
-                        .frame(width: 44, height: 40)
+                        .frame(width: 44, height: 44)
                         .background(PP.cardHi, in: Capsule())
                 }
                 Text("YouTube Music")
@@ -87,7 +92,7 @@ struct SourcePicker: View {
                         .frame(width: 48, height: 44)
                         .background(LinearGradient(colors: s.colors, startPoint: .top, endPoint: .bottom))
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .opacity(media.source == s ? 1 : 0.35)
+                        .opacity(media.source == s ? 1 : 0.63)
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .stroke(PP.text, lineWidth: media.source == s ? 1.5 : 0)
@@ -95,29 +100,31 @@ struct SourcePicker: View {
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(s.title)
+                .accessibilityAddTraits(media.source == s ? .isSelected : [])
             }
         }
     }
 }
 
 struct NowPlayingView: View {
+    var compact = false
     @EnvironmentObject var media: MediaHub
     @State private var scrubbing: Double?
 
     var body: some View {
-        VStack(spacing: 8) {
-            Artwork(image: media.artwork, size: 72, radius: 12, source: media.source)
-                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
-
-            VStack(spacing: 2) {
-                Text(media.title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(PP.text)
-                    .lineLimit(1)
-                Text(media.subtitle)
-                    .font(.system(size: 12))
-                    .foregroundStyle(PP.sub)
-                    .lineLimit(1)
+        VStack(spacing: compact ? 3 : 5) {
+            let layout = compact ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(spacing: 5))
+            layout {
+                Artwork(image: media.artwork, size: compact ? 48 : 76, radius: 12, source: media.source)
+                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                VStack(alignment: compact ? .leading : .center, spacing: 1) {
+                    Text(media.title)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(PP.text)
+                    Text(media.subtitle)
+                        .font(.system(size: 13))
+                        .foregroundStyle(PP.sub)
+                }.lineLimit(1).minimumScaleFactor(0.84)
             }
 
             if media.hasNowPlaying {
@@ -132,6 +139,7 @@ struct NowPlayingView: View {
                         }
                     }
                     .tint(PP.text)
+                    .accessibilityLabel("Çalma konumu")
                     .disabled(!media.canSeek)
                     HStack {
                         Text(Self.clock(scrubbing ?? media.position))
@@ -144,7 +152,7 @@ struct NowPlayingView: View {
                 }
             } else {
                 Button { media.openApp() } label: {
-                    Label(openTitle, systemImage: "arrow.up.forward.app")
+                    Label(openTitle, systemImage: "arrow.up.forward.app").frame(minHeight: 44)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(PP.accent)
                 }
@@ -188,9 +196,12 @@ struct NowPlayingView: View {
             Image(systemName: icon)
                 .font(.system(size: size, weight: .semibold))
                 .foregroundStyle(PP.text)
-                .frame(width: 36, height: 34)
+                .frame(width: 44, height: 44)
+                .background(icon == playIcon ? PP.cardHi : Color.clear, in: Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel(icon == "backward.fill" ? "Önceki parça" : icon == "forward.fill" ? "Sonraki parça" : media.isPlaying ? "Duraklat" : "Oynat")
     }
 
     private func small(_ icon: String, active: Bool, enabled: Bool, _ action: @escaping () -> Void) -> some View {
@@ -198,9 +209,12 @@ struct NowPlayingView: View {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(active ? PP.accent : PP.sub)
-                .frame(width: 28, height: 34)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
+        .accessibilityLabel(icon.hasPrefix("shuffle") ? "Karıştır" : "Yinele")
+        .accessibilityAddTraits(active ? .isSelected : [])
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.3)
     }
@@ -229,12 +243,7 @@ struct AppleLibraryView: View {
             }
         } else {
             VStack(spacing: 8) {
-                Picker("", selection: $tab) {
-                    Text("Listeler").tag(0)
-                    Text("Yeni").tag(1)
-                    Text("Ara").tag(2)
-                }
-                .pickerStyle(.segmented)
+                DriveTabs(items: ["Listeler", "Yeni", "Ara"], selection: $tab)
 
                 if tab == 2 {
                     SearchField(text: $query, placeholder: "Şarkı, sanatçı, albüm")
@@ -309,11 +318,7 @@ struct SpotifyLibraryView: View {
                         .foregroundStyle(PP.sub)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Picker("", selection: $tab) {
-                    Text("Listelerim").tag(0)
-                    Text("Ara").tag(1)
-                }
-                .pickerStyle(.segmented)
+                DriveTabs(items: ["Listelerim", "Ara"], selection: $tab)
 
                 if tab == 1 {
                     SearchField(text: $query, placeholder: "Spotify'da ara")
@@ -385,7 +390,7 @@ struct SpotifyConnectCard: View {
                     .autocorrectionDisabled()
                     .font(.system(size: 14, design: .monospaced))
                     .padding(.horizontal, 10)
-                    .frame(height: 36)
+                    .frame(height: 44)
                     .background(PP.cardHi)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Button {
@@ -398,7 +403,7 @@ struct SpotifyConnectCard: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 38)
+                    .frame(height: 44)
                     .background(Color(light: 0x1DB954, dark: 0x1DB954))
                     .clipShape(Capsule())
                 }

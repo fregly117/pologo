@@ -26,13 +26,11 @@ struct SettingsPanel: View {
             VStack(spacing: 16) {
                 group("Görünüm") {
                     row(icon: "circle.lefthalf.filled", title: "Tema") {
-                        Picker("", selection: $theme) {
-                            Text("Otomatik").tag("auto")
-                            Text("Koyu").tag("dark")
-                            Text("Açık").tag("light")
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(width: 210)
+                        DriveTabs(items: ["Otomatik", "Koyu", "Açık"], selection: Binding(
+                            get: { theme == "dark" ? 1 : theme == "light" ? 2 : 0 },
+                            set: { theme = $0 == 1 ? "dark" : $0 == 2 ? "light" : "auto" }
+                        ))
+                        .frame(width: 240)
                     }
                     divider
                     toggleRow(icon: "globe.europe.africa.fill", title: "Uydu görünümü", isOn: $satellite)
@@ -198,14 +196,24 @@ struct SettingsPanel: View {
     // MARK: Parçalar
 
     private var divider: some View {
-        Rectangle().fill(PP.line).frame(height: 0.5).padding(.leading, 44)
+        Rectangle().fill(PP.line).frame(height: 0.5).padding(.leading, 54)
     }
 
     private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 6) {
             SectionTitle(text: title).padding(.leading, 4)
             VStack(spacing: 0) { content() }
-                .ppCard(radius: 14, fill: PP.cardHi)
+                .ppCard(radius: 18, fill: PP.card)
+        }
+    }
+
+    private func iconColor(_ icon: String) -> Color {
+        switch icon {
+        case "engine.combustion.fill", "fuelpump.fill", "sun.max.fill", "plusminus": return .orange
+        case "music.note.list", "exclamationmark.octagon.fill": return .pink
+        case "mic.fill", "waveform", "speaker.wave.2.fill": return .purple
+        case "globe.europe.africa.fill", "car.2.fill", "dot.radiowaves.left.and.right": return .teal
+        default: return .blue
         }
     }
 
@@ -213,8 +221,10 @@ struct SettingsPanel: View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(PP.text)
-                .frame(width: 22)
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(iconColor(icon).gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
             Text(title)
                 .font(.system(size: 15))
                 .foregroundStyle(PP.text)
@@ -224,12 +234,12 @@ struct SettingsPanel: View {
             trailing()
         }
         .padding(.horizontal, 12)
-        .frame(minHeight: 46)
+        .frame(minHeight: 51)
     }
 
     private func toggleRow(icon: String, title: String, isOn: Binding<Bool>) -> some View {
         row(icon: icon, title: title) {
-            Toggle("", isOn: isOn).labelsHidden().tint(PP.accent)
+            Toggle(title, isOn: isOn).labelsHidden().tint(PP.accent)
         }
     }
 
@@ -242,7 +252,7 @@ struct SettingsPanel: View {
                     .foregroundStyle(PP.sub)
                     .lineLimit(1)
                 Button { clear() } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(PP.sub).frame(width: 44, height: 44).accessibilityLabel("Adresi kaldır")
                 }
             }
             Button(place == nil ? "Ekle" : "Değiştir") { set() }

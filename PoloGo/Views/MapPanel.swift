@@ -73,7 +73,9 @@ struct MapPanel: View {
             }
             if let route = nav.route {
                 MapPolyline(route)
-                    .stroke(PP.accent, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                    .stroke(Color(uiColor: UIColor(hex: 0x043D92)), style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+                MapPolyline(route)
+                    .stroke(Color(uiColor: UIColor(hex: 0x249BFF)), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             }
             if let dest = nav.destination {
                 Marker(dest.name ?? "Hedef", systemImage: "flag.checkered", coordinate: dest.placemark.coordinate)
@@ -269,15 +271,16 @@ struct MapPanel: View {
                         }
                     } label: {
                         Image(systemName: voiceGuidance ? "ellipsis" : "speaker.slash.fill")
+                            .accessibilityLabel("Rota ve ses seçenekleri")
                             .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(voiceGuidance ? PP.text : PP.red)
-                            .frame(width: 52, height: 48)
+                            .frame(width: 48, height: 48)
                             .background(PP.cardHi)
                             .clipShape(Capsule())
                     }
                 }
                 .padding(.horizontal, 10)
-                .padding(.bottom, 10)
+                .padding(.bottom, 26)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -332,7 +335,7 @@ struct SmallMapButton: View {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .background(PP.cardHi)
                 .clipShape(Circle())
         }
@@ -374,11 +377,11 @@ struct SearchPill: View {
                     .font(.system(size: 16, weight: .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                    .foregroundStyle(nav.isCalculating ? PP.text : PP.sub)
+                    .foregroundStyle(PP.text)
             }
             .padding(.horizontal, 16)
             .frame(height: 50)
-            .frame(maxWidth: 270, alignment: .leading)
+            .frame(maxWidth: 234, alignment: .leading)
             .liquidGlass(Capsule(), interactive: true)
         }
         .buttonStyle(PressableStyle())
@@ -421,7 +424,7 @@ struct ManeuverCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: compact ? 10 : 14) {
-                ManeuverIcon(maneuver: nav.maneuver, size: compact ? 28 : 34)
+                ManeuverIcon(maneuver: nav.maneuver, size: compact ? 27 : 34, instruction: nav.upcomingInstruction)
                     .foregroundStyle(.white)
                     .frame(width: compact ? 38 : 46)
                 VStack(alignment: .leading, spacing: 1) {
@@ -431,9 +434,10 @@ struct ManeuverCard: View {
                         .foregroundStyle(.white)
                         .lineLimit(1)
                     Text(nav.upcomingInstruction)
-                        .font(.system(size: compact ? 13 : 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.85))
+                        .font(.system(size: compact ? 14 : 15, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.97))
                         .lineLimit(2)
+                        .minimumScaleFactor(0.85)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -445,7 +449,7 @@ struct ManeuverCard: View {
                     Text("Sonra")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
-                    ManeuverIcon(maneuver: afterM, size: 15)
+                    ManeuverIcon(maneuver: afterM, size: 16, instruction: after)
                         .foregroundStyle(.white)
                     Text(after)
                         .font(.system(size: 12))
@@ -456,10 +460,10 @@ struct ManeuverCard: View {
                 .padding(.vertical, 7)
             }
         }
-        .frame(maxWidth: compact ? 250 : 270, alignment: .leading)
+        .frame(maxWidth: compact ? 274 : 308, alignment: .leading)
         .background(
-            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x1F6B4A, alpha: 0.95)),
-                                    Color(uiColor: UIColor(hex: 0x14523A, alpha: 0.95))],
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x086647, alpha: 0.95)),
+                                    Color(uiColor: UIColor(hex: 0x044333, alpha: 0.95))],
                            startPoint: .top, endPoint: .bottom),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
@@ -495,26 +499,26 @@ struct TripBar<Buttons: View>: View {
             Button {
                 nav.end(announce: true)
             } label: {
-                Text("Bitir")
+                Text("Bitir").accessibilityLabel("Navigasyonu bitir")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                     .frame(height: 48)
-                    .background(PP.red)
+                    .background(Color(uiColor: UIColor(hex: 0xCF2929)))
                     .clipShape(Capsule())
             }
             .buttonStyle(PressableStyle())
             .padding(.leading, 8)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .liquidGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var divider: some View {
-        Rectangle().fill(PP.line).frame(width: 0.5, height: 28).padding(.horizontal, 9)
+        Rectangle().fill(PP.line).frame(width: 0.5, height: 28).padding(.horizontal, 6)
     }
 
     private func stat(_ value: String, _ label: String) -> some View {

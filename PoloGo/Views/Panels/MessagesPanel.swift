@@ -26,12 +26,15 @@ struct MessagesPanel: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            recipientList
-                .frame(width: 190)
-            Rectangle().fill(PP.line).frame(width: 0.5)
-            composeArea
-                .frame(maxWidth: .infinity)
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                recipientList
+                    .frame(width: min(232, max(158, geo.size.width * 0.31)))
+                    .background(PP.sky.opacity(0.045))
+                Rectangle().fill(PP.line).frame(width: 0.5)
+                composeArea
+                    .frame(maxWidth: .infinity)
+            }
         }
         .onAppear { if contacts.status == .notDetermined { contacts.requestAccess() } }
     }
@@ -75,7 +78,8 @@ struct MessagesPanel: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 8)
-            .padding(.vertical, 5)
+            .padding(.vertical, 7)
+            .frame(minHeight: 48)
             .background(selected?.id == c.id ? PP.accent.opacity(0.15) : Color.clear)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .contentShape(Rectangle())
@@ -93,7 +97,7 @@ struct MessagesPanel: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(c.name).font(.system(size: 15, weight: .bold)).foregroundStyle(PP.text).lineLimit(1)
                             .truncationMode(.tail)
-                        Text(c.primaryPhone?.number ?? "").font(.system(size: 12)).foregroundStyle(PP.sub)
+                        Text(c.primaryPhone?.number ?? "").lineLimit(1).minimumScaleFactor(0.8).font(.system(size: 12)).foregroundStyle(PP.sub)
                     }
                 } else {
                     Image(systemName: "person.crop.circle")
@@ -109,12 +113,13 @@ struct MessagesPanel: View {
                     model.dictate { text in dictated = text }
                 } label: {
                     Label("Sesle yaz", systemImage: "mic.fill")
+                        .frame(minWidth: 24)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize()
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
-                        .frame(height: 34)
+                        .frame(height: 44)
                         .background(PP.accent)
                         .clipShape(Capsule())
                 }
@@ -141,7 +146,7 @@ struct MessagesPanel: View {
         } label: {
             HStack(spacing: 10) {
                 Text(text)
-                    .font(.system(size: 14, weight: highlighted ? .semibold : .regular))
+                    .font(.system(size: 15, weight: highlighted ? .bold : .medium))
                     .foregroundStyle(PP.text)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -150,8 +155,9 @@ struct MessagesPanel: View {
                     .foregroundStyle(selected == nil ? PP.sub : PP.green)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .background(highlighted ? PP.accent.opacity(0.12) : PP.cardHi)
+            .padding(.vertical, 10)
+            .frame(minHeight: 50)
+            .background(highlighted ? PP.accent.opacity(0.12) : PP.card)
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(PressableStyle())

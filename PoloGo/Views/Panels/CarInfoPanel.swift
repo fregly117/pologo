@@ -54,22 +54,21 @@ struct CarInfoPanel: View {
     // MARK: Araç
 
     private var hero: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             VStack(spacing: 6) {
-                Image(views[min(view, views.count - 1)].1)
+                Image(views[max(0, min(view, views.count - 1))].1)
                     .resizable()
                     .interpolation(.high)
                     .scaledToFit()
-                    .frame(height: 96)
-                    .frame(maxWidth: 240)
+                    .frame(height: 83)
+                    .frame(maxWidth: 232)
+                    .background(RadialGradient(colors: [PP.sky.opacity(0.23), .clear], center: .center,
+                                               startRadius: 0, endRadius: 116))
                     .shadow(color: .black.opacity(0.35), radius: 10, x: 0, y: 6)
                     .id(view)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
-                Picker("", selection: $view.animation(.easeInOut(duration: 0.25))) {
-                    ForEach(views.indices, id: \.self) { i in Text(views[i].0).tag(i) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 230)
+                DriveTabs(items: views.map { $0.0 }, selection: $view.animation(.easeInOut(duration: 0.2)))
+                    .frame(width: 218)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Volkswagen Polo")
@@ -88,15 +87,18 @@ struct CarInfoPanel: View {
                             .font(.system(size: 13, weight: .semibold))
                         Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold))
                     }
-                    .foregroundStyle(PP.accent)
+                    .foregroundStyle(PP.sky)
+                    .frame(minHeight: 44)
                 }
-                Spacer(minLength: 2)
+                Spacer(minLength: 0)
                 HStack(spacing: 8) {
-                    Text("Yolculuk · \(TR.dayTime(location.tripStart))")
+                    Text(TR.dayTime(location.tripStart)).accessibilityLabel("Yolculuk başlangıcı \(TR.dayTime(location.tripStart))")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(PP.sub)
                         .lineLimit(1)
-                    Button("Sıfırla") { confirmReset = true }
+                    Button { confirmReset = true } label: {
+                        Text("Sıfırla").frame(minWidth: 54, minHeight: 44).contentShape(Rectangle())
+                    }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(PP.accent)
                 }
@@ -104,7 +106,9 @@ struct CarInfoPanel: View {
             Spacer(minLength: 0)
         }
         .padding(12)
-        .ppCard(radius: 16, fill: PP.cardHi)
+        .background(LinearGradient(colors: [PP.sky.opacity(0.14), .clear, PP.lagoon.opacity(0.07)],
+                                   startPoint: .leading, endPoint: .trailing))
+        .ppCard(radius: 21, fill: PP.card)
     }
 
     // MARK: Yakıt
@@ -116,7 +120,7 @@ struct CarInfoPanel: View {
                 StatTile(value: fuel.average(distance: location.tripDistance).map { TR.decimal($0) } ?? "–",
                          label: "Ort. L/100 km", icon: "chart.line.uptrend.xyaxis")
                 StatTile(value: fuel.instantPer100.map { TR.decimal($0) } ?? (location.speedKmh < 1 ? "\(TR.decimal(fuel.instantPerHour)) L/sa" : "–"),
-                         label: "Anlık L/100", icon: "speedometer")
+                         label: fuel.instantPer100 == nil && location.speedKmh < 1 ? "Anlık tüketim" : "Anlık L/100 km", icon: "speedometer")
                 StatTile(value: "₺\(Int((fuel.tripLiters * fuel.price).rounded()))", label: "Yakıt tutarı", icon: "turkishlirasign.circle")
             }
             HStack(spacing: 10) {
@@ -165,7 +169,7 @@ struct CarInfoPanel: View {
 
             if location.parking != nil {
                 Button { location.clearParking() } label: {
-                    Image(systemName: "trash")
+                    Image(systemName: "trash").accessibilityLabel("Park kaydını sil")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(PP.red)
                         .frame(width: 46, height: 46)
@@ -193,6 +197,12 @@ struct CarInfoPanel: View {
 }
 
 struct StatTile: View {
+    private var tint: Color {
+        switch icon {
+        case "fuelpump.fill", "turkishlirasign.circle", "chart.line.uptrend.xyaxis", "speedometer": return PP.lagoon
+        default: return PP.sky
+        }
+    }
     let value: String
     let label: String
     let icon: String
@@ -201,7 +211,7 @@ struct StatTile: View {
         HStack(spacing: 6) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(PP.sub)
+                .foregroundStyle(tint)
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(value)
@@ -210,8 +220,8 @@ struct StatTile: View {
                     .foregroundStyle(PP.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(label)
-                    .font(.system(size: 11, weight: .medium))
+                Text(label).lineLimit(1).minimumScaleFactor(0.76)
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(PP.sub)
             }
             Spacer(minLength: 0)
@@ -219,7 +229,7 @@ struct StatTile: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
-        .ppCard(radius: 12, fill: PP.cardHi)
+        .ppCard(radius: 15, fill: PP.card)
     }
 }
 
@@ -238,7 +248,7 @@ struct PillButton: View {
                 .fixedSize()
                 .foregroundStyle(filled ? Color.white : PP.text)
                 .padding(.horizontal, 14)
-                .frame(height: 38)
+                .frame(height: 44)
                 .background(filled ? tint : PP.cardHi)
                 .clipShape(Capsule())
         }

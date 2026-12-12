@@ -6,16 +6,10 @@ struct PhonePanel: View {
     @AppStorage("phone.tab") private var tab = 0
 
     var body: some View {
-        VStack(spacing: 10) {
-            Picker("", selection: $tab) {
-                Text("Favoriler").tag(0)
-                Text("Son").tag(1)
-                Text("Kişiler").tag(2)
-                Text("Tuşlar").tag(3)
-            }
-            .pickerStyle(.segmented)
+        VStack(spacing: 4) {
+            DriveTabs(items: ["Favoriler", "Son aramalar", "Kişiler", "Tuşlar"], selection: $tab)
             .padding(.horizontal, 12)
-            .padding(.top, 10)
+            .padding(.top, 4)
 
             if !contacts.hasAccess && tab != 3 {
                 // (izin penceresi onAppear'da açılır)
@@ -29,7 +23,10 @@ struct PhonePanel: View {
                 case 0: FavoritesView()
                 case 1: RecentCallsView()
                 case 2: ContactsListView()
-                default: KeypadView()
+                default: ViewThatFits(in: .vertical) {
+                    KeypadView().fixedSize(horizontal: false, vertical: true)
+                    ScrollView { KeypadView() }
+                }
                 }
             }
         }
@@ -122,7 +119,7 @@ struct RecentCallsView: View {
                                 .foregroundStyle(PP.sub)
                             Image(systemName: "phone.fill")
                                 .foregroundStyle(PP.green)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
                         }
                         .padding(.horizontal, 14)
                         .padding(.vertical, 6)
@@ -189,12 +186,12 @@ struct ContactRow: View {
                 Image(systemName: contacts.isFavorite(contact) ? "star.fill" : "star")
                     .font(.system(size: 17))
                     .foregroundStyle(contacts.isFavorite(contact) ? PP.orange : PP.sub)
-                    .frame(width: 40, height: 40)
+                    .frame(width: 44, height: 44)
             }
             .buttonStyle(.plain)
             Image(systemName: "phone.fill")
                 .foregroundStyle(PP.green)
-                .frame(width: 40, height: 40)
+                .frame(width: 44, height: 44)
                 .background(PP.green.opacity(0.14))
                 .clipShape(Circle())
                 .callsContact(contact)
@@ -212,7 +209,7 @@ struct KeypadView: View {
 
     var body: some View {
         HStack(spacing: 16) {
-            VStack(spacing: 8) {
+            VStack(spacing: 4) {
                 ForEach(keys, id: \.self) { row in
                     HStack(spacing: 8) {
                         ForEach(row, id: \.self) { key in
@@ -225,7 +222,7 @@ struct KeypadView: View {
                                     }
                                 }
                                 .foregroundStyle(PP.text)
-                                .frame(width: 62, height: 40)
+                                .frame(width: 68, height: 44)
                                 .background(PP.cardHi)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
@@ -262,7 +259,7 @@ struct KeypadView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(12)
+        .padding(.horizontal, 12)
         .frame(maxHeight: .infinity)
     }
 

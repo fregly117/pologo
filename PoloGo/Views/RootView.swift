@@ -6,13 +6,14 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var calls: CallMonitor
     @EnvironmentObject var voice: VoiceAssistant
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("theme") private var theme = "auto"
     @AppStorage("keepAwake") private var keepAwake = true
 
     var body: some View {
         GeometryReader { geo in
-            let sidebarW = min(max(geo.size.width * 0.11, 78), 92)
+            let sidebarW = min(max(geo.size.width * 0.098, 68), 84)
             HStack(spacing: 10) {
                 Sidebar()
                     .frame(width: sidebarW)
@@ -27,13 +28,13 @@ struct RootView: View {
                     .transition(.opacity)
                     if model.panel != .none {
                         PanelScreen()
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                            .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                             .zIndex(2)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(8)
+            .padding(geo.size.height < 350 ? 5 : 8)
         }
         .ignoresSafeArea(.keyboard)
         .background(Wallpaper())
@@ -70,8 +71,9 @@ struct RootView: View {
         .overlay(alignment: .top) {
             if let toast = model.toast {
                 ToastView(text: toast)
-                    .padding(.top, 10)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.top, calls.isVisible ? 84 : 10)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
             }
         }
         .background(SystemVolumeHost().frame(width: 2, height: 2).allowsHitTesting(false))
@@ -80,6 +82,9 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.22), value: model.screen)
         .animation(.easeInOut(duration: 0.2), value: voice.isPresented)
         .animation(.easeInOut(duration: 0.25), value: model.toast)
+        .transaction { transaction in
+            if reduced { transaction.disablesAnimations = true; transaction.animation = nil }
+        }
         .sheet(item: $model.composer) { req in
             MessageComposeView(recipients: req.recipients, body: req.body) {
                 model.composer = nil
