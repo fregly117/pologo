@@ -64,9 +64,8 @@ struct SearchOverlay: View {
                 .scrollDismissesKeyboard(.interactively)
             }
             .padding(12)
-            .background(PP.card)
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .floatingShadow()
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .sheetGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(10)
         }
         .onAppear {

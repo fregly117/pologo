@@ -3,6 +3,13 @@ import MapKit
 
 /// Harita: konum takibi, rota, dönüş kartı, varış çubuğu, arama.
 struct MapPanel: View {
+    /// Dashboard kartındaki küçük harita: dokunma haritaya değil karta gider, az öğe gösterilir
+    var compact = false
+
+    init(compact: Bool = false) {
+        self.compact = compact
+    }
+
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var nav: NavigationEngine
     @EnvironmentObject var location: LocationService
@@ -17,7 +24,8 @@ struct MapPanel: View {
 
     var body: some View {
         mapView
-            .overlay { overlays }
+            .allowsHitTesting(!compact)
+            .overlay { if compact { compactOverlays } else { overlays } }
             .clipped()
         .animation(.easeInOut(duration: 0.25), value: nav.isNavigating)
         .onReceive(location.$location.compactMap { $0 }) { loc in
@@ -149,29 +157,52 @@ struct MapPanel: View {
 
     // MARK: Üst katman
 
+    private var compactOverlays: some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .top) {
+                if nav.isNavigating {
+                    ManeuverCard(compact: true)
+                } else {
+                    SearchPill()
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            Spacer(minLength: 0)
+        }
+    }
+
     private var overlays: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
-                if !nav.isNavigating {
+                if nav.isNavigating {
+                    ManeuverCard()
+                } else {
                     SearchPill()
                 }
                 Spacer(minLength: 8)
-                StatusPill()
+                if !nav.isNavigating {
+                    RoundIconButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
+                        satellite.toggle()
+                    }
+                }
             }
             .padding(10)
 
             Spacer(minLength: 0)
 
-            if nav.isNavigating {
-                HStack {
-                    Spacer()
-                    if !following {
-                        RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
-                            .transition(.scale.combined(with: .opacity))
-                    }
+            HStack(alignment: .bottom) {
+                SpeedBubble()
+                Spacer()
+                if !following {
+                    RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
+                        .transition(.scale.combined(with: .opacity))
                 }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 8)
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, nav.isNavigating ? 8 : 10)
+
+            if nav.isNavigating {
                 TripBar {
                     Menu {
                         Button {
@@ -189,9 +220,9 @@ struct MapPanel: View {
                         }
                     } label: {
                         Image(systemName: voiceGuidance ? "ellipsis" : "speaker.slash.fill")
-                            .font(.system(size: 16, weight: .bold))
+                            .font(.system(size: 18, weight: .bold))
                             .foregroundStyle(voiceGuidance ? PP.text : PP.red)
-                            .frame(width: 44, height: 40)
+                            .frame(width: 52, height: 48)
                             .background(PP.cardHi)
                             .clipShape(Capsule())
                     }
@@ -199,21 +230,6 @@ struct MapPanel: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 10)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                HStack(alignment: .bottom) {
-                    Spacer()
-                    VStack(spacing: 10) {
-                        RoundIconButton(icon: "square.3.layers.3d", tint: satellite ? PP.accent : PP.text) {
-                            satellite.toggle()
-                        }
-                        if !following {
-                            RoundIconButton(icon: "location.fill", tint: PP.accent) { recenter() }
-                                .transition(.scale.combined(with: .opacity))
-                        }
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.bottom, 10)
             }
         }
         .animation(.easeInOut(duration: 0.2), value: following)
@@ -299,15 +315,15 @@ struct SearchPill: View {
                         .foregroundStyle(PP.sub)
                 }
                 Text(nav.isCalculating ? "Rota hesaplanıyor…" : "Nereye gidiyoruz?")
-                    .font(.system(size: 15, weight: .medium))
+                    .font(.system(size: 16, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(nav.isCalculating ? PP.text : PP.sub)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 42)
-            .frame(maxWidth: 260, alignment: .leading)
-            .background(PP.card)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .floatingShadow()
+            .padding(.horizontal, 16)
+            .frame(height: 50)
+            .frame(maxWidth: 270, alignment: .leading)
+            .liquidGlass(Capsule(), interactive: true)
         }
         .buttonStyle(PressableStyle())
     }
@@ -336,60 +352,65 @@ struct StatusPill: View {
             .foregroundStyle(PP.text)
             .padding(.horizontal, 12)
             .frame(height: 34)
-            .background(PP.card)
-            .clipShape(Capsule())
-            .floatingShadow()
+            .liquidGlass(Capsule())
         }
     }
 }
 
-/// Bir sonraki dönüş
-struct TurnCard: View {
+/// CarPlay Haritalar tarzı manevra kartı (sol üst)
+struct ManeuverCard: View {
     @EnvironmentObject var nav: NavigationEngine
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: compact ? 10 : 14) {
                 Image(systemName: nav.maneuverSymbol)
-                    .font(.system(size: 30, weight: .bold))
-                    .foregroundStyle(PP.text)
-                    .frame(width: 44)
-                VStack(alignment: .leading, spacing: 2) {
+                    .font(.system(size: compact ? 28 : 38, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: compact ? 40 : 52)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(TR.distance(nav.distanceToManeuver))
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: compact ? 22 : 30, weight: .bold))
                         .monospacedDigit()
-                        .foregroundStyle(PP.text)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
                     Text(nav.upcomingInstruction)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(PP.sub)
+                        .font(.system(size: compact ? 13 : 16, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.85))
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(12)
+            .padding(compact ? 10 : 14)
 
-            if let after = nav.afterInstruction {
-                Rectangle().fill(PP.line).frame(height: 0.5)
+            if !compact, let after = nav.afterInstruction {
+                Rectangle().fill(.white.opacity(0.18)).frame(height: 0.5)
                 HStack(spacing: 8) {
                     Text("Sonra")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(PP.sub)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
                     Image(systemName: NavigationEngine.symbol(for: after))
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(PP.text)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
                     Text(after)
-                        .font(.system(size: 12))
-                        .foregroundStyle(PP.sub)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
             }
         }
-        .frame(maxWidth: 300, alignment: .leading)
-        .background(PP.card)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .floatingShadow()
+        .frame(maxWidth: compact ? 250 : 320, alignment: .leading)
+        .background(
+            LinearGradient(colors: [Color(uiColor: UIColor(hex: 0x1F6B4A, alpha: 0.95)),
+                                    Color(uiColor: UIColor(hex: 0x14523A, alpha: 0.95))],
+                           startPoint: .top, endPoint: .bottom),
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.white.opacity(0.2), lineWidth: 0.8))
+        .shadow(color: .black.opacity(0.3), radius: 10, x: 0, y: 4)
     }
 }
 
@@ -415,19 +436,17 @@ struct TripBar<Buttons: View>: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .fixedSize()
-                    .padding(.horizontal, 16)
-                    .frame(height: 40)
+                    .padding(.horizontal, 20)
+                    .frame(height: 48)
                     .background(PP.red)
                     .clipShape(Capsule())
             }
             .buttonStyle(PressableStyle())
             .padding(.leading, 8)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(PP.card)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .floatingShadow()
+        .liquidGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private var divider: some View {
@@ -437,14 +456,15 @@ struct TripBar<Buttons: View>: View {
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(value)
-                .font(.system(size: 17, weight: .bold))
+                .font(.system(size: 19, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(PP.text)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(label)
-                .font(.system(size: 11, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(PP.sub)
+                .lineLimit(1)
         }
     }
 }

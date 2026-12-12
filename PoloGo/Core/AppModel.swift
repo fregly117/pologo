@@ -20,6 +20,78 @@ enum Panel: String {
 
 enum SearchPurpose { case navigate, setHome, setWork }
 
+/// CarPlay ekranları: Dashboard (harita + widget'lar), uygulama ızgarası, tam ekran harita
+enum Screen { case dashboard, apps, map }
+
+/// Izgarada ve kenar çubuğunda görünen uygulamalar
+enum AppKind: String, CaseIterable, Identifiable {
+    case maps, music, phone, messages, car, settings, voice, search
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .maps: return "Haritalar"
+        case .music: return "Müzik"
+        case .phone: return "Telefon"
+        case .messages: return "Mesajlar"
+        case .car: return "Polo"
+        case .settings: return "Ayarlar"
+        case .voice: return "Sesli Komut"
+        case .search: return "Hedef Ara"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .maps: return "location.north.fill"
+        case .music: return "music.note"
+        case .phone: return "phone.fill"
+        case .messages: return "message.fill"
+        case .car: return "car.side.fill"
+        case .settings: return "gearshape.fill"
+        case .voice: return "mic.fill"
+        case .search: return "magnifyingglass"
+        }
+    }
+
+    var colors: [Color] {
+        func c(_ hex: UInt32) -> Color { Color(uiColor: UIColor(hex: hex)) }
+        switch self {
+        case .maps: return [c(0x5AC8FA), c(0x0A84FF)]
+        case .music: return [c(0xFF5E7E), c(0xFA2D55)]
+        case .phone: return [c(0x65E07F), c(0x2DBE4E)]
+        case .messages: return [c(0x6EE7A0), c(0x22B35E)]
+        case .car: return [c(0x8E9AAF), c(0x4A5468)]
+        case .settings: return [c(0xA9AEB8), c(0x6E737D)]
+        case .voice: return [c(0xB27BFF), c(0x5E5CE6)]
+        case .search: return [c(0xFFB340), c(0xFF8A00)]
+        }
+    }
+
+    var panel: Panel? {
+        switch self {
+        case .music: return .music
+        case .phone: return .phone
+        case .messages: return .messages
+        case .car: return .car
+        case .settings: return .settings
+        default: return nil
+        }
+    }
+
+    static func from(_ panel: Panel) -> AppKind {
+        switch panel {
+        case .music: return .music
+        case .phone: return .phone
+        case .messages: return .messages
+        case .car: return .car
+        case .settings: return .settings
+        case .none: return .phone
+        }
+    }
+}
+
 struct ComposerRequest: Identifiable {
     let id = UUID()
     let recipients: [String]
@@ -29,6 +101,9 @@ struct ComposerRequest: Identifiable {
 /// Uygulamanın merkezi: servisleri birbirine bağlar, panel durumunu ve sesli komutları yönetir.
 final class AppModel: ObservableObject {
     @Published var panel: Panel = .none
+    @Published var screen: Screen = .dashboard
+    /// Kenar çubuğundaki üçüncü (son kullanılan) uygulama
+    @Published var lastApp: Panel = .phone
     @Published var showSearch = false
     @Published var searchPurpose: SearchPurpose = .navigate
     @Published var composer: ComposerRequest?
@@ -74,6 +149,17 @@ final class AppModel: ObservableObject {
         nav.onMessage = { [weak self] text in
             self?.showToast(text)
         }
+        // Rota başlayınca tam ekran haritaya geç (CarPlay Haritalar gibi)
+        nav.$route
+            .map { $0 != nil }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] navigating in
+                guard let self, navigating else { return }
+                self.panel = .none
+                self.screen = .map
+            }
+            .store(in: &bag)
         contacts.$contacts
             .sink { [weak self] list in
                 self?.voice.contextualStrings = list.prefix(80).map(\.name)
@@ -92,10 +178,48 @@ final class AppModel: ObservableObject {
 
     func toggle(_ p: Panel) {
         showSearch = false
-        panel = (panel == p) ? .none : p
+        if panel == p {
+            panel = .none
+        } else {
+            show(p)
+        }
+    }
+
+    func show(_ p: Panel) {
+        showSearch = false
+        panel = p
+        if p != .music && p != .none { lastApp = p }
     }
 
     func closePanel() { panel = .none }
+
+    func openMap() {
+        showSearch = false
+        panel = .none
+        screen = .map
+    }
+
+    /// Kenar çubuğunun en altındaki düğme: bir uygulamadaysan Dashboard'a,
+    /// Dashboard'daysan uygulama ızgarasına geçer (CarPlay gibi)
+    func homeButton() {
+        showSearch = false
+        if panel != .none || screen != .dashboard {
+            panel = .none
+            screen = .dashboard
+        } else {
+            screen = .apps
+        }
+    }
+
+    func open(_ app: AppKind) {
+        switch app {
+        case .maps: openMap()
+        case .voice: startVoice()
+        case .search: openSearch(.navigate)
+        default:
+            if let p = app.panel { show(p) }
+        }
+    }
 
     func openSearch(_ purpose: SearchPurpose = .navigate) {
         searchPurpose = purpose

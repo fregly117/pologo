@@ -52,13 +52,13 @@ struct VoiceOverlay: View {
                         Button("İptal") { model.cancelVoice() }
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(PP.sub)
-                            .frame(width: 110, height: 38)
+                            .frame(width: 130, height: 48)
                             .background(PP.cardHi)
                             .clipShape(Capsule())
                         Button("Bitti") { voice.finish() }
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
-                            .frame(width: 110, height: 38)
+                            .frame(width: 130, height: 48)
                             .background(PP.accent)
                             .clipShape(Capsule())
                     }
@@ -66,10 +66,8 @@ struct VoiceOverlay: View {
             }
             .padding(20)
             .frame(maxWidth: 520)
-            .background(PP.card)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .floatingShadow()
-            .padding(.bottom, 70)
+            .sheetGlass(RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .padding(.bottom, 24)
             .padding(.horizontal, 20)
         }
     }

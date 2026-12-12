@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// MARK: - Renkler (Tesla arayüzüne yakın; koyu / açık tema otomatik)
+// MARK: - Renkler (iOS 26 CarPlay görünümü; koyu / açık tema otomatik)
 
 extension UIColor {
     convenience init(hex: UInt32, alpha: CGFloat = 1) {
@@ -21,22 +21,135 @@ extension Color {
 }
 
 enum PP {
-    static let bg      = Color(light: 0xEDEEF0, dark: 0x000000)
-    static let panel   = Color(light: 0xE3E4E7, dark: 0x0D0E10)
-    static let card    = Color(light: 0xFFFFFF, dark: 0x1A1B1E)
-    static let cardHi  = Color(light: 0xF1F2F4, dark: 0x25262A)
+    // iOS 26 CarPlay: duvar kağıdı üzerinde yarı saydam cam katmanlar
+    static let bg      = Color(light: 0xDCE6F1, dark: 0x060E1B)
+    static let panel   = Color(light: 0xE3E8EF, dark: 0x0B1322)
+    static let card    = Color(light: 0xFFFFFF, dark: 0xFFFFFF, lightAlpha: 0.62, darkAlpha: 0.09)
+    static let cardHi  = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.07, darkAlpha: 0.15)
+    static let sheet   = Color(light: 0xF4F6FA, dark: 0x0A1222, lightAlpha: 0.55, darkAlpha: 0.55)
     static let dock    = Color(light: 0xF6F6F7, dark: 0x101113)
-    static let text    = Color(light: 0x111214, dark: 0xF4F4F6)
-    static let sub     = Color(light: 0x6A6D74, dark: 0x8C8F96)
-    static let line    = Color(light: 0xD2D4D9, dark: 0x2A2B30)
+    static let text    = Color(light: 0x0C0D10, dark: 0xF5F6F8)
+    static let sub     = Color(light: 0x5C616B, dark: 0x9EA3AD)
+    static let line    = Color(light: 0x000000, dark: 0xFFFFFF, lightAlpha: 0.10, darkAlpha: 0.13)
     static let road    = Color(light: 0xCDCFD4, dark: 0x17181B)
     static let roadLine = Color(light: 0xFFFFFF, dark: 0x5A5D64)
 
-    static let accent  = Color(uiColor: UIColor(hex: 0x3E6AE1))   // Tesla mavisi
-    static let red     = Color(uiColor: UIColor(hex: 0xE82127))
-    static let green   = Color(uiColor: UIColor(hex: 0x30C26E))
+    static let accent  = Color(uiColor: UIColor(hex: 0x0A84FF))   // iOS mavisi
+    static let red     = Color(uiColor: UIColor(hex: 0xFF3B30))
+    static let green   = Color(uiColor: UIColor(hex: 0x30D158))
     static let pink    = Color(uiColor: UIColor(hex: 0xFA2D55))
     static let orange  = Color(uiColor: UIColor(hex: 0xFF9F0A))
+}
+
+extension Color {
+    init(light: UInt32, dark: UInt32, lightAlpha: CGFloat, darkAlpha: CGFloat) {
+        self.init(uiColor: UIColor { trait in
+            trait.userInterfaceStyle == .dark
+                ? UIColor(hex: dark, alpha: darkAlpha)
+                : UIColor(hex: light, alpha: lightAlpha)
+        })
+    }
+}
+
+// MARK: - Liquid Glass
+
+/// iOS 26'da gerçek Liquid Glass, daha eski sürümlerde buzlu cam + ince ışık kenarı
+struct LiquidGlass<S: Shape>: ViewModifier {
+    let shape: S
+    var interactive = false
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if interactive {
+                content.glassEffect(.regular.interactive(), in: shape)
+            } else {
+                content.glassEffect(.regular, in: shape)
+            }
+        } else {
+            fallback(content)
+        }
+        #else
+        fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: shape)
+            .overlay(
+                shape.stroke(
+                    LinearGradient(colors: [.white.opacity(0.38), .white.opacity(0.06)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.8)
+            )
+            .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 4)
+    }
+}
+
+/// Büyük sayfalar için okunaklı (daha koyu) cam
+struct SheetGlass<S: Shape>: ViewModifier {
+    let shape: S
+    func body(content: Content) -> some View {
+        content
+            .background(PP.sheet, in: shape)
+            .background(.regularMaterial, in: shape)
+            .overlay(
+                shape.stroke(
+                    LinearGradient(colors: [.white.opacity(0.30), .white.opacity(0.04)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.8)
+            )
+            .shadow(color: .black.opacity(0.25), radius: 16, x: 0, y: 6)
+    }
+}
+
+extension View {
+    func liquidGlass<S: Shape>(_ shape: S, interactive: Bool = false) -> some View {
+        modifier(LiquidGlass(shape: shape, interactive: interactive))
+    }
+
+    func sheetGlass<S: Shape>(_ shape: S) -> some View {
+        modifier(SheetGlass(shape: shape))
+    }
+}
+
+/// CarPlay (iOS 26) tarzı duvar kağıdı: koyu lacivert zemin, yeşil-turkuaz ve mavi kıvrımlar
+struct Wallpaper: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height
+            ZStack {
+                LinearGradient(colors: dark
+                               ? [Color(uiColor: UIColor(hex: 0x05101E)), Color(uiColor: UIColor(hex: 0x0A1A33))]
+                               : [Color(uiColor: UIColor(hex: 0xE4EEF7)), Color(uiColor: UIColor(hex: 0xC9DAEE))],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Circle()
+                    .fill(Color(uiColor: UIColor(hex: dark ? 0x0E6F62 : 0x8AD8C8)))
+                    .frame(width: w * 0.85, height: w * 0.85)
+                    .offset(x: -w * 0.18, y: -h * 0.55)
+                    .blur(radius: 60)
+                    .opacity(dark ? 0.85 : 0.7)
+                Ellipse()
+                    .fill(Color(uiColor: UIColor(hex: dark ? 0x173C86 : 0x8FB4F2)))
+                    .frame(width: w * 1.0, height: h * 1.5)
+                    .offset(x: w * 0.42, y: h * 0.42)
+                    .blur(radius: 26)
+                    .opacity(dark ? 0.9 : 0.75)
+                Ellipse()
+                    .stroke(Color.white.opacity(dark ? 0.12 : 0.35), lineWidth: 1.2)
+                    .frame(width: w * 1.0, height: h * 1.5)
+                    .offset(x: w * 0.42, y: h * 0.42)
+            }
+            .frame(width: w, height: h)
+            .clipped()
+        }
+        .drawingGroup()
+        .ignoresSafeArea()
+    }
 }
 
 // MARK: - Ortak görünümler
@@ -65,7 +178,7 @@ extension View {
 struct RoundIconButton: View {
     let icon: String
     var tint: Color = PP.text
-    var size: CGFloat = 44
+    var size: CGFloat = 50
     let action: () -> Void
 
     var body: some View {
@@ -74,9 +187,7 @@ struct RoundIconButton: View {
                 .font(.system(size: size * 0.4, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: size, height: size)
-                .background(PP.card)
-                .clipShape(Circle())
-                .floatingShadow()
+                .liquidGlass(Circle(), interactive: true)
         }
         .buttonStyle(PressableStyle())
     }

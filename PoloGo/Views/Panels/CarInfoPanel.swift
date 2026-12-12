@@ -84,8 +84,8 @@ struct CarInfoPanel: View {
                     Image(systemName: "trash")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(PP.red)
-                        .frame(width: 38, height: 38)
-                        .background(PP.card)
+                        .frame(width: 46, height: 46)
+                        .background(PP.cardHi)
                         .clipShape(Circle())
                 }
                 .buttonStyle(PressableStyle())
