@@ -214,10 +214,7 @@ final class YTMusicPlayer: NSObject, ObservableObject, WKNavigationDelegate, WKU
         if artist != a { artist = a }
         if duration != d { duration = d }
         let playing = !paused && t != nil
-        if isPlaying != playing {
-            isPlaying = playing
-            AudioRouter.shared.ownPlaybackActive = playing
-        }
+        if isPlaying != playing { isPlaying = playing }
         let art = obj["art"] as? String ?? ""
         if art != (artworkURL ?? "") {
             artworkURL = art
@@ -248,10 +245,6 @@ final class YTMusicPlayer: NSObject, ObservableObject, WKNavigationDelegate, WKU
 
     private func command(_ c: String) {
         start()
-        if c == "play" || (c == "toggle" && !isPlaying) {
-            // ses oturumunu önceden .playback yap (sessiz anahtarı / arka plan)
-            AudioRouter.shared.ownPlaybackActive = true
-        }
         run("window.__pg ? window.__pg.cmd('\(c)') : 'none'") { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self?.poll() }
         }

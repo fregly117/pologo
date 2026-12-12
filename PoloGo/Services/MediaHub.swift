@@ -79,6 +79,7 @@ final class MediaHub: ObservableObject {
             UserDefaults.standard.set(source.rawValue, forKey: "media.source")
             if oldValue == .youtubeMusic && source != .youtubeMusic && yt.isPlaying { yt.pause() }
             if source == .youtubeMusic { yt.start() }
+            AudioRouter.shared.ownPlaybackActive = source == .youtubeMusic
             updateActivity()
         }
     }
@@ -104,7 +105,10 @@ final class MediaHub: ObservableObject {
         spotify.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         remote.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
         yt.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &bag)
-        if source == .youtubeMusic { yt.start() }
+        if source == .youtubeMusic {
+            AudioRouter.shared.ownPlaybackActive = true
+            yt.start()
+        }
         // Uygulama içi YouTube Music çalmaya başlarsa kaynak YouTube Music olur
         yt.$isPlaying
             .removeDuplicates()

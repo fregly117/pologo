@@ -20,8 +20,9 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
     var duckOthersWhileRecording = false
     /// AUX / kablo çıkarıldığında çağrılır (otomatik park kaydı için)
     var onWiredDisconnected: (() -> Void)?
-    /// PoloGo'nun kendisi müzik çalıyor (uygulama içi YouTube Music): oturum .playback olur,
-    /// konuşma/kayıt sonrası kapatılmaz ki müzik kesilmesin
+    /// Kaynak uygulama içi YouTube Music: oturum .playback olur ve kaynak değişene kadar öyle kalır
+    /// (şarkı başlarken/dururken kategori değişmez; değişirse iOS sesi kesip şarkıyı durdurur).
+    /// Konuşma/kayıt sonrası da oturum kapatılmaz ki müzik kesilmesin.
     var ownPlaybackActive = false {
         didSet {
             guard oldValue != ownPlaybackActive, !isRecording, !isSpeaking else { return }
@@ -43,10 +44,11 @@ final class AudioRouter: NSObject, ObservableObject, AVSpeechSynthesizerDelegate
 
     func activateIdle() {
         let s = AVAudioSession.sharedInstance()
-        if ownPlaybackActive {
-            try? s.setCategory(.playback, mode: .default, options: [])
-        } else {
-            try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        let category: AVAudioSession.Category = ownPlaybackActive ? .playback : .ambient
+        let options: AVAudioSession.CategoryOptions = ownPlaybackActive ? [] : [.mixWithOthers]
+        // zaten aynı ayardaysa dokunma: gereksiz değişiklik çalan sesi kesebilir
+        if s.category != category || s.mode != .default || s.categoryOptions != options {
+            try? s.setCategory(category, mode: .default, options: options)
         }
         try? s.setActive(true)
         refreshRoute()
